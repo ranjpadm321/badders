@@ -20,7 +20,7 @@
   var TEMPLATE_ROWS = [
     COLUMNS,
     ['Asha Patel', '62', 'F', 'Hana Kim', 'Level Doubles'],
-    ['Ben Carter', '48', 'M', '', 'Mixed Doubles'],
+    ['Ben Carter', '48', 'M', '', 'All'],
     ['Hana Kim', '58', 'F', 'Asha Patel', 'Level Doubles'],
     ['Ivan Novak', '', 'Male', '', 'Singles'],
     ['Jo Evans', '44', 'Female', '', 'Cross Doubles']
@@ -90,7 +90,7 @@
 
   function parsePlayType(v) {
     var s = norm(v).replace(/s$/, ''); // "singles" -> "single", "doubles" -> "double"
-    if (!s) return Logic.PLAY_TYPES.LEVEL_DOUBLES;
+    if (!s) return Logic.DEFAULT_PLAY_TYPE;
     for (var i = 0; i < Logic.PLAY_TYPE_LIST.length; i++) {
       if (norm(Logic.PLAY_TYPE_LIST[i]).replace(/s$/, '') === s) return Logic.PLAY_TYPE_LIST[i];
     }

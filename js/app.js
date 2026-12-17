@@ -304,7 +304,7 @@
       '<li><b>Name</b> and <b>Gender</b> (M or F) are required.</li>' +
       '<li><b>Strength</b> is optional and defaults to 50.</li>' +
       '<li><b>Preferred Partner</b> is optional: use the partner\'s name exactly as it appears in the Name column or in your player list.</li>' +
-      '<li><b>Play Type</b> is optional and defaults to Level Doubles. It can be ' + Logic.PLAY_TYPE_LIST.join(', ') + '.</li>' +
+      '<li><b>Play Type</b> is optional and defaults to All. It can be ' + Logic.PLAY_TYPE_LIST.join(', ') + '.</li>' +
       '<li>A name that already exists at this club updates that player instead of adding a copy.</li>' +
       '<li>Excel files must be .xlsx (the first sheet is used). Older .xls files need to be saved as .xlsx or CSV first.</li>' +
       '</ul>' +
@@ -473,7 +473,7 @@
     if (!club) return needClub();
     var players = clubPlayers(club.id);
     var editing = ui.editPlayerId ? playerById(ui.editPlayerId) : null;
-    var p = editing || { name: '', strength: 50, gender: '', preferredPartnerId: '', playType: PT.LEVEL_DOUBLES };
+    var p = editing || { name: '', strength: 50, gender: '', preferredPartnerId: '', playType: Logic.DEFAULT_PLAY_TYPE };
 
     var partnerOptions = '<option value="">No preference</option>' + players
       .filter(function (x) { return !editing || x.id !== editing.id; })
@@ -499,6 +499,7 @@
       }).join('') + '</select></label>' +
       '</div>' +
       '<p class="muted small">' +
+      '<b>All</b>: happy to play any game, singles or doubles, with anyone. ' +
       '<b>Singles</b>: singles against the same gender. <b>Mixed Singles</b>: singles against anyone. ' +
       '<b>Level Doubles</b>: doubles where all four players are the same gender. ' +
       '<b>Mixed Doubles</b>: each pair is one man and one woman. <b>Cross Doubles</b>: any pairing, e.g. M+M vs F+F.</p>' +
@@ -538,7 +539,7 @@
       strength: Logic.round2(strength),
       gender: gender,
       preferredPartnerId: form.partner.value || null,
-      playType: form.playType.value || PT.LEVEL_DOUBLES
+      playType: form.playType.value || Logic.DEFAULT_PLAY_TYPE
     };
     var existing = ui.editPlayerId ? playerById(ui.editPlayerId) : null;
     if (existing) {
@@ -915,7 +916,7 @@
   }
 
   function shortType(t) {
-    return { 'Singles': 'Singles', 'Mixed Singles': 'Mixed S', 'Level Doubles': 'Level D', 'Mixed Doubles': 'Mixed D', 'Cross Doubles': 'Cross D' }[t] || t;
+    return { 'All': 'All', 'Singles': 'Singles', 'Mixed Singles': 'Mixed S', 'Level Doubles': 'Level D', 'Mixed Doubles': 'Mixed D', 'Cross Doubles': 'Cross D' }[t] || t;
   }
 
   function joinSession(playerId) {

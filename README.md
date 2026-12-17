@@ -18,7 +18,7 @@ That's it. Nothing to install. It works in any recent Chrome, Edge, Firefox or S
 1. **Club**: enter the club name and how many courts you have, then **Save**. You can rename courts here too.
    - **Add players in bulk**: on the Club page, choose an Excel (.xlsx) or CSV file. You'll see a preview of who will be added or updated (and any rows with problems) before you press **Import**. See [Importing players](#importing-and-exporting-players-excel-or-csv) below.
    - **Restore a backup**: also on the Club page (and on Backup & settings).
-2. **Players**: add each player with a name, strength (default 50), gender, an optional preferred partner and a play type (default Level Doubles).
+2. **Players**: add each player with a name, strength (default 50), gender, an optional preferred partner and a play type (default All).
 3. **Sessions**: add a session with a start and end date and time. Press **Start** when play begins. Only one session can be in progress at a time.
 4. **Current session**:
    - Add players from the registered list as they arrive (or **Add all**). Remove them if they leave.
@@ -40,7 +40,7 @@ Put the column headings in the first row, then one player per row:
 | Strength | No | A number above 0. Blank means 50. |
 | Gender | Yes | M or F (Male / Female also work). |
 | Preferred Partner | No | The partner's name, spelled as in the Name column or your player list. |
-| Play Type | No | Singles, Mixed Singles, Level Doubles, Mixed Doubles or Cross Doubles. Blank means Level Doubles. |
+| Play Type | No | All, Singles, Mixed Singles, Level Doubles, Mixed Doubles or Cross Doubles. Blank means All. |
 
 **Exporting:** the Players page (and the Club page) has **Export players (Excel)** and **Export players (CSV)**. The file uses the same columns, so you can edit it, for example to change strengths, and import it again to update everyone at once.
 
@@ -55,6 +55,7 @@ The aim is fair, balanced games.
 3. **Who against whom.** From the players most owed a game (and anyone within half a game of them), the app tries every line-up and picks the one where the two sides' total strengths are closest. It uses each player's current strength.
 4. **Preferred partners** are put on the same side when they are in the same game, as long as it doesn't make the game much less even. The app also avoids giving someone the same partner twice in a row where it can.
 5. **Play types:**
+   - All (the default): happy to play anything, singles or doubles, with anyone. When an "All" player is first in line they get doubles if enough people can play doubles, otherwise singles. They also fill gaps in other players' games, as long as those players' own rules are met.
    - Singles: singles against the same gender.
    - Mixed Singles: singles against anyone.
    - Level Doubles: all four players the same gender.

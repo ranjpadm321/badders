@@ -187,3 +187,55 @@ test('simulated session: games stay even across players', () => {
   const counts = Object.values(played);
   assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, 'games per player: ' + counts.join(','));
 });
+
+test('"All" is the default and first play type', () => {
+  assert.equal(L.DEFAULT_PLAY_TYPE, 'All');
+  assert.equal(L.PLAY_TYPE_LIST[0], 'All');
+});
+
+test('"All" players get doubles when four can play, with any gender mix', () => {
+  const ps = [
+    player({ playType: PT.ALL, gender: 'M', strength: 60 }),
+    player({ playType: PT.ALL, gender: 'F', strength: 55 }),
+    player({ playType: PT.ALL, gender: 'M', strength: 45 }),
+    player({ playType: PT.ALL, gender: 'F', strength: 40 })
+  ];
+  const g = L.pickNextGame(ps);
+  assert.equal(g.teamA.length, 2);
+  assert.equal(g.relaxed, false);
+  assert.equal(g.imbalance, 0); // 60+40 vs 55+45
+});
+
+test('"All" players get singles when only two are waiting', () => {
+  const g = L.pickNextGame([player({ playType: PT.ALL, gender: 'M' }), player({ playType: PT.ALL, gender: 'F' })]);
+  assert.equal(g.teamA.length, 1);
+  assert.equal(g.relaxed, false);
+});
+
+test('"All" players fill in for singles and doubles players', () => {
+  const singlesFan = player({ playType: PT.SINGLES, gender: 'F', gamesPlayed: 0 });
+  const flexible = player({ playType: PT.ALL, gender: 'F', gamesPlayed: 1 });
+  const g = L.pickNextGame([singlesFan, flexible]);
+  assert.equal(g.teamA.length, 1);
+  assert.equal(g.relaxed, false);
+
+  const mixed = [
+    player({ playType: PT.MIXED_DOUBLES, gender: 'M', strength: 50 }),
+    player({ playType: PT.MIXED_DOUBLES, gender: 'F', strength: 50 }),
+    player({ playType: PT.ALL, gender: 'M', strength: 50 }),
+    player({ playType: PT.ALL, gender: 'F', strength: 50 })
+  ];
+  const g2 = L.pickNextGame(mixed);
+  assert.equal(g2.type, PT.MIXED_DOUBLES);
+  assert.equal(g2.relaxed, false);
+});
+
+test('"All" players still respect the others\' gender rules', () => {
+  // Three men who want Level Doubles and one woman who plays anything:
+  // the only game is relaxed, because the men want all-male doubles.
+  const ps = [
+    player({ playType: PT.LEVEL_DOUBLES, gender: 'M' }), player({ playType: PT.LEVEL_DOUBLES, gender: 'M' }),
+    player({ playType: PT.LEVEL_DOUBLES, gender: 'M' }), player({ playType: PT.ALL, gender: 'F' })
+  ];
+  assert.equal(L.pickNextGame(ps).relaxed, true);
+});

@@ -21,9 +21,9 @@ test('the template imports cleanly', () => {
   assert.equal(r.players[0].partnerName, 'Hana Kim');
 });
 
-test('headings are matched loosely and play type defaults to Level Doubles', () => {
+test('headings are matched loosely and play type defaults to All', () => {
   const r = I.rowsToPlayers([['player name', 'SEX', 'points'], ['Al', 'male', '61.5']]);
-  assert.deepEqual(r.players[0], { row: 2, name: 'Al', strength: 61.5, gender: 'M', playType: 'Level Doubles', partnerName: '' });
+  assert.deepEqual(r.players[0], { row: 2, name: 'Al', strength: 61.5, gender: 'M', playType: 'All', partnerName: '' });
 });
 
 test('bad rows are reported and skipped, good rows kept', () => {
