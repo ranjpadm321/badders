@@ -309,6 +309,7 @@
       '<li>Excel files must be .xlsx (the first sheet is used). Older .xls files need to be saved as .xlsx or CSV first.</li>' +
       '</ul>' +
       '<div class="row"><button data-action="download-template">Download template (CSV)</button>' +
+      exportButtons(club) +
       '<input type="file" id="players-file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></div>';
 
     var pv = ui.importPreview;
@@ -343,6 +344,30 @@
         '<button data-action="cancel-player-import">Cancel</button></div></div>';
     }
     return html + '</div>';
+  }
+
+  function exportButtons(club) {
+    if (!clubPlayers(club.id).length) return '';
+    return '<button data-action="export-players" data-id="xlsx">Export players (Excel)</button>' +
+      '<button data-action="export-players" data-id="csv">Export players (CSV)</button>';
+  }
+
+  function exportPlayers(format) {
+    var club = currentClub();
+    var rows = Import.playersToRows(clubPlayers(club.id), function (id) {
+      var p = playerById(id);
+      return p ? p.name : '';
+    });
+    var d = new Date();
+    var base = 'badders-players-' + club.name.replace(/[^\w\-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() +
+      '-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    if (format === 'csv') {
+      downloadText(Import.rowsToCsv(rows), base + '.csv', 'text/csv');
+    } else {
+      downloadText(Import.rowsToXlsx(rows, club.name), base + '.xlsx',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    }
+    flash('Exported ' + (rows.length - 1) + ' players. You can edit the file and import it again on the Club page.', 'ok');
   }
 
   function readPlayersFile(file) {
@@ -486,7 +511,8 @@
       return html;
     }
 
-    html += '<div class="card"><h2>Registered players (' + players.length + ')</h2>' +
+    html += '<div class="card"><div class="row spread"><h2>Registered players (' + players.length + ')</h2>' +
+      '<div class="row">' + exportButtons(club) + '<a class="button" href="#club">Import from file</a></div></div>' +
       '<table><thead><tr><th>Name</th><th>Strength</th><th>Gender</th><th>Play type</th><th>Preferred partner</th><th></th></tr></thead><tbody>' +
       players.map(function (x) {
         var partner = x.preferredPartnerId ? playerById(x.preferredPartnerId) : null;
@@ -1153,6 +1179,7 @@
     'import': function (id) { importBackup(id); return 'async'; },
     'download-template': function () { downloadText(Import.templateCsv(), 'badders-players-template.csv', 'text/csv'); },
     'confirm-player-import': confirmPlayerImport,
+    'export-players': exportPlayers,
     'cancel-player-import': function () { ui.importPreview = null; },
     'reset-all': resetAll
   };

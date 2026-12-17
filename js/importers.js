@@ -281,8 +281,160 @@
     return parseCsv(await file.text());
   }
 
+  // ---------------------------------------------------------------------------
+  // Export: players -> rows -> CSV or Excel (.xlsx)
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Turn players into rows with the same headings as the import template,
+   * so an exported file can be edited and imported again.
+   * players: [{ name, strength, gender, preferredPartnerId, playType }]
+   * nameOf: function (playerId) -> partner's name or ''
+   */
+  function playersToRows(players, nameOf) {
+    return [COLUMNS].concat(players.map(function (p) {
+      return [p.name, p.strength, p.gender, p.preferredPartnerId ? (nameOf(p.preferredPartnerId) || '') : '', p.playType];
+    }));
+  }
+
+  function rowsToCsv(rows) {
+    // The BOM makes Excel open the file as UTF-8, so accented names survive.
+    return '\uFEFF' + rows.map(function (r) { return r.map(csvEscape).join(','); }).join('\r\n') + '\r\n';
+  }
+
+  var CRC_TABLE = (function () {
+    var t = [];
+    for (var n = 0; n < 256; n++) {
+      var c = n;
+      for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+
+  function crc32(bytes) {
+    var c = 0xFFFFFFFF;
+    for (var i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  /** Build an uncompressed zip from { path: string } entries. */
+  function buildZip(entries) {
+    var enc = new TextEncoder();
+    var locals = [], centrals = [], offset = 0;
+    Object.keys(entries).forEach(function (path) {
+      var name = enc.encode(path);
+      var data = enc.encode(entries[path]);
+      var crc = crc32(data);
+      var local = new Uint8Array(30 + name.length + data.length);
+      var lv = new DataView(local.buffer);
+      lv.setUint32(0, 0x04034b50, true);
+      lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true); // UTF-8 names
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, data.length, true);
+      lv.setUint32(22, data.length, true);
+      lv.setUint16(26, name.length, true);
+      local.set(name, 30);
+      local.set(data, 30 + name.length);
+
+      var central = new Uint8Array(46 + name.length);
+      var cv = new DataView(central.buffer);
+      cv.setUint32(0, 0x02014b50, true);
+      cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, data.length, true);
+      cv.setUint32(24, data.length, true);
+      cv.setUint16(28, name.length, true);
+      cv.setUint32(42, offset, true);
+      central.set(name, 46);
+
+      locals.push(local);
+      centrals.push(central);
+      offset += local.length;
+    });
+    var centralSize = centrals.reduce(function (t, c) { return t + c.length; }, 0);
+    var end = new Uint8Array(22);
+    var ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, centrals.length, true);
+    ev.setUint16(10, centrals.length, true);
+    ev.setUint32(12, centralSize, true);
+    ev.setUint32(16, offset, true);
+
+    var out = new Uint8Array(offset + centralSize + 22);
+    var pos = 0;
+    locals.concat(centrals, [end]).forEach(function (part) { out.set(part, pos); pos += part.length; });
+    return out;
+  }
+
+  function xmlEscape(v) {
+    return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+  }
+
+  function colLetter(i) {
+    var s = '';
+    for (i = i + 1; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s;
+    return s;
+  }
+
+  /** Build a one-sheet .xlsx file from rows. The first row is shown in bold. */
+  function rowsToXlsx(rows, sheetName) {
+    sheetName = xmlEscape(String(sheetName || 'Players').replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31));
+    var sheetRows = rows.map(function (r, ri) {
+      return '<row r="' + (ri + 1) + '">' + r.map(function (v, ci) {
+        var ref = colLetter(ci) + (ri + 1);
+        var style = ri === 0 ? ' s="1"' : '';
+        if (typeof v === 'number' && isFinite(v)) return '<c r="' + ref + '"' + style + '><v>' + v + '</v></c>';
+        if (v == null || v === '') return '';
+        return '<c r="' + ref + '"' + style + ' t="inlineStr"><is><t xml:space="preserve">' + xmlEscape(v) + '</t></is></c>';
+      }).join('') + '</row>';
+    }).join('');
+    var widths = [22, 10, 9, 22, 16];
+    var cols = '<cols>' + widths.map(function (w, i) {
+      return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>';
+    }).join('') + '</cols>';
+    var X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    var NS = 'http://schemas.openxmlformats.org/';
+    return buildZip({
+      '[Content_Types].xml': X + '<Types xmlns="' + NS + 'package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+        '<Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+        '</Types>',
+      '_rels/.rels': X + '<Relationships xmlns="' + NS + 'package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="' + NS + 'officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+        '</Relationships>',
+      'xl/workbook.xml': X + '<workbook xmlns="' + NS + 'spreadsheetml/2006/main" xmlns:r="' + NS + 'officeDocument/2006/relationships">' +
+        '<sheets><sheet name="' + sheetName + '" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      'xl/_rels/workbook.xml.rels': X + '<Relationships xmlns="' + NS + 'package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="' + NS + 'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+        '<Relationship Id="rId2" Type="' + NS + 'officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+        '</Relationships>',
+      'xl/styles.xml': X + '<styleSheet xmlns="' + NS + 'spreadsheetml/2006/main">' +
+        '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
+        '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+        '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+        '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+        '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>' +
+        '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+        '</styleSheet>',
+      'xl/worksheets/sheet1.xml': X + '<worksheet xmlns="' + NS + 'spreadsheetml/2006/main">' + cols +
+        '<sheetData>' + sheetRows + '</sheetData></worksheet>'
+    });
+  }
+
   return {
     COLUMNS: COLUMNS,
+    playersToRows: playersToRows,
+    rowsToCsv: rowsToCsv,
+    rowsToXlsx: rowsToXlsx,
     parseCsv: parseCsv,
     templateCsv: templateCsv,
     rowsToPlayers: rowsToPlayers,

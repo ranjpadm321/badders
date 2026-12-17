@@ -45,3 +45,28 @@ test('bad rows are reported and skipped, good rows kept', () => {
 test('missing required columns are reported', () => {
   assert.deepEqual(I.rowsToPlayers([['Name', 'Strength'], ['Al', '50']]).missingColumns, ['Gender']);
 });
+
+test('exported players re-import to the same values', () => {
+  const players = [
+    { id: 'a', name: 'Asha, "Ace"', strength: 62.5, gender: 'F', preferredPartnerId: 'b', playType: 'Mixed Doubles' },
+    { id: 'b', name: 'Björn', strength: 48, gender: 'M', preferredPartnerId: null, playType: 'Singles' }
+  ];
+  const nameOf = (id) => players.find((p) => p.id === id).name;
+  const rows = I.playersToRows(players, nameOf);
+  assert.deepEqual(rows[0], I.COLUMNS);
+  const back = I.rowsToPlayers(I.parseCsv(I.rowsToCsv(rows))).players;
+  assert.deepEqual(back.map((p) => [p.name, p.strength, p.gender, p.partnerName, p.playType]), [
+    ['Asha, "Ace"', 62.5, 'F', 'Björn', 'Mixed Doubles'],
+    ['Björn', 48, 'M', '', 'Singles']
+  ]);
+});
+
+test('xlsx export is a valid zip with the sheet inside', () => {
+  const bytes = I.rowsToXlsx([I.COLUMNS, ['Al', 50, 'M', '', 'Singles']], 'My Club');
+  assert.equal(bytes[0], 0x50); // "PK"
+  assert.equal(bytes[1], 0x4b);
+  const text = Buffer.from(bytes).toString('utf8');
+  assert.match(text, /xl\/worksheets\/sheet1\.xml/);
+  assert.match(text, /<t xml:space="preserve">Al<\/t>/);
+  assert.match(text, /<v>50<\/v>/);
+});
