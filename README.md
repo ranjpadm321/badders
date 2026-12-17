@@ -16,6 +16,8 @@ That's it. Nothing to install. It works in any recent Chrome, Edge, Firefox or S
 ## How to use it
 
 1. **Club**: enter the club name and how many courts you have, then **Save**. You can rename courts here too.
+   - **Add players in bulk**: on the Club page, choose an Excel (.xlsx) or CSV file. You'll see a preview of who will be added or updated (and any rows with problems) before you press **Import**. See [Importing players](#importing-players-from-excel-or-csv) below.
+   - **Restore a backup**: also on the Club page (and on Backup & settings).
 2. **Players**: add each player with a name, strength (default 50), gender, an optional preferred partner and a play type (default Level Doubles).
 3. **Sessions**: add a session with a start and end date and time. Press **Start** when play begins. Only one session can be in progress at a time.
 4. **Current session**:
@@ -25,6 +27,22 @@ That's it. Nothing to install. It works in any recent Chrome, Edge, Firefox or S
    - **Close court** / **Open court** to control which courts can be used. Games only go to open courts.
    - **Pause** stops the clock (paused time doesn't count when working out who is owed games), **Complete** finishes the session, **Abandon** cancels it.
 5. **Sessions → Details** shows each player's games, strength, wins and losses for that session.
+
+## Importing players from Excel or CSV
+
+Start from the template: [`templates/players-template.xlsx`](templates/players-template.xlsx) or [`templates/players-template.csv`](templates/players-template.csv) (the CSV is also on the Club page under **Download template**).
+
+Put the column headings in the first row, then one player per row:
+
+| Column | Required? | What to enter |
+|---|---|---|
+| Name | Yes | The player's name. If a player with this name is already at the club, they are updated instead of added again. |
+| Strength | No | A number above 0. Blank means 50. |
+| Gender | Yes | M or F (Male / Female also work). |
+| Preferred Partner | No | The partner's name, spelled as in the Name column or your player list. |
+| Play Type | No | Singles, Mixed Singles, Level Doubles, Mixed Doubles or Cross Doubles. Blank means Level Doubles. |
+
+Headings aren't case sensitive and the columns can be in any order. Only the first sheet of an Excel file is read. Old `.xls` files aren't supported: in Excel use **File → Save As** and pick `.xlsx` or CSV.
 
 ## How games are picked
 
@@ -58,5 +76,6 @@ Both numbers can be changed on **Backup & settings**.
 - Plain HTML, CSS and JavaScript. No build step and no dependencies.
 - `js/logic.js`: game picking and strength rules (no browser code, so it is unit tested).
 - `js/store.js`: saving, loading, backup and restore.
+- `js/importers.js`: reading players from CSV and `.xlsx` files (no library: it unzips the `.xlsx` with the browser's built-in `DecompressionStream`).
 - `js/app.js`: the pages.
 - Run the tests with Node.js 18 or newer: `npm test` (or `node --test`).

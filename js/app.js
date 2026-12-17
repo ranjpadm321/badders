@@ -8,6 +8,7 @@
 
   var Logic = window.BaddersLogic;
   var Store = window.BaddersStore;
+  var Import = window.BaddersImport;
   var PT = Logic.PLAY_TYPES;
 
   var data = Store.load();
@@ -15,6 +16,7 @@
     proposal: null,     // the game suggested by "Choose next game", not yet on a court
     scoreDrafts: {},    // scores typed in but not saved yet, by game id
     editPlayerId: null, // player being edited on the Players page
+    importPreview: null, // players read from a CSV/Excel file, waiting for the Import button
     message: null       // { text, kind } shown at the top of the page
   };
 
@@ -271,13 +273,130 @@
         '</form>';
     }
 
-    html += '<form class="card" data-form="add-club">' +
+    var addClubForm = '<form class="card" data-form="add-club">' +
       '<h2>' + (club ? 'Add another club' : 'Add your club') + '</h2>' +
       '<label>Club name<input name="name" required placeholder="e.g. Riverside Badminton"></label>' +
       '<label>Number of courts available to play<input name="courts" type="number" min="1" max="30" value="4" required></label>' +
       '<div class="row"><button type="submit" class="primary">Save</button></div>' +
       '</form>';
+
+    if (!club) html += addClubForm;
+    if (club) html += renderPlayerImport(club);
+    html += '<div class="card"><h2>Restore a backup</h2>' +
+      '<p>Load a Badders backup file (.json) made with <b>Download backup</b>. <b>This replaces everything currently saved in this browser.</b></p>' +
+      '<div class="row"><input type="file" id="club-import-file" accept=".json,application/json">' +
+      '<button data-action="import" data-id="club-import-file">Restore from file</button></div></div>';
+    if (club) html += addClubForm;
     return html;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Bulk player import (CSV / Excel)
+  // ---------------------------------------------------------------------------
+
+  function renderPlayerImport(club) {
+    var html = '<div class="card"><h2>Add players in bulk from Excel or CSV</h2>';
+    if (!club) return html + '<p class="muted">Save your club first, then you can import its players.</p></div>';
+
+    html += '<p>Use one row per player, with these column headings in the first row: ' +
+      Import.COLUMNS.map(function (c) { return '<b>' + c + '</b>'; }).join(', ') + '.</p>' +
+      '<ul class="small muted">' +
+      '<li><b>Name</b> and <b>Gender</b> (M or F) are required.</li>' +
+      '<li><b>Strength</b> is optional and defaults to 50.</li>' +
+      '<li><b>Preferred Partner</b> is optional: use the partner\'s name exactly as it appears in the Name column or in your player list.</li>' +
+      '<li><b>Play Type</b> is optional and defaults to Level Doubles. It can be ' + Logic.PLAY_TYPE_LIST.join(', ') + '.</li>' +
+      '<li>A name that already exists at this club updates that player instead of adding a copy.</li>' +
+      '<li>Excel files must be .xlsx (the first sheet is used). Older .xls files need to be saved as .xlsx or CSV first.</li>' +
+      '</ul>' +
+      '<div class="row"><button data-action="download-template">Download template (CSV)</button>' +
+      '<input type="file" id="players-file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></div>';
+
+    var pv = ui.importPreview;
+    if (pv) {
+      var r = pv.result;
+      html += '<div class="proposal"><h3>' + esc(pv.fileName) + '</h3>';
+      if (r.missingColumns.length) {
+        html += '<p class="flash error">The first row needs a ' + r.missingColumns.join(' and a ') + ' column heading.</p>';
+      } else {
+        var existing = {};
+        clubPlayers(club.id).forEach(function (p) { existing[p.name.toLowerCase()] = p; });
+        var adds = r.players.filter(function (p) { return !existing[p.name.toLowerCase()]; }).length;
+        var updates = r.players.length - adds;
+        html += '<p>' + adds + ' new player' + (adds === 1 ? '' : 's') + ', ' + updates + ' update' + (updates === 1 ? '' : 's') +
+          (r.errors.length ? ', <span class="down">' + r.errors.length + ' row' + (r.errors.length === 1 ? '' : 's') + ' skipped</span>' : '') + '.</p>';
+        if (r.errors.length) {
+          html += '<ul class="small">' + r.errors.map(function (e) {
+            return '<li class="down">' + (e.row ? 'Row ' + e.row + ': ' : '') + esc(e.message) + '</li>';
+          }).join('') + '</ul>';
+        }
+        if (r.players.length) {
+          html += '<table class="compact"><thead><tr><th>Row</th><th>Name</th><th>Strength</th><th>Gender</th><th>Play type</th><th>Preferred partner</th><th></th></tr></thead><tbody>' +
+            r.players.map(function (p) {
+              return '<tr><td>' + p.row + '</td><td>' + esc(p.name) + '</td><td>' + fmtStrength(p.strength) + '</td><td>' + p.gender +
+                '</td><td>' + esc(p.playType) + '</td><td>' + esc(p.partnerName) + '</td><td>' +
+                (existing[p.name.toLowerCase()] ? '<span class="badge">updates existing</span>' : '<span class="badge">new</span>') + '</td></tr>';
+            }).join('') + '</tbody></table>';
+        }
+      }
+      html += '<div class="row" style="margin-top:10px">' +
+        (r.players.length && !r.missingColumns.length ? '<button class="primary" data-action="confirm-player-import">Import ' + r.players.length + ' player' + (r.players.length === 1 ? '' : 's') + '</button>' : '') +
+        '<button data-action="cancel-player-import">Cancel</button></div></div>';
+    }
+    return html + '</div>';
+  }
+
+  function readPlayersFile(file) {
+    Import.readFileRows(file).then(function (rows) {
+      ui.importPreview = { fileName: file.name, result: Import.rowsToPlayers(rows) };
+      ui.message = null;
+      render();
+    }).catch(function (e) {
+      ui.importPreview = null;
+      flash(e.message || 'Could not read that file.', 'error');
+      render();
+    });
+  }
+
+  function confirmPlayerImport() {
+    var club = currentClub();
+    var pv = ui.importPreview;
+    if (!club || !pv) return;
+    var byName = {};
+    clubPlayers(club.id).forEach(function (p) { byName[p.name.toLowerCase()] = p; });
+    var added = 0, updated = 0;
+    pv.result.players.forEach(function (row) {
+      var values = { name: row.name, strength: row.strength, gender: row.gender, playType: row.playType };
+      var p = byName[row.name.toLowerCase()];
+      if (p) { delete values.name; Object.assign(p, values); updated++; } // keep the existing spelling of the name
+      else {
+        p = Object.assign({ id: Store.uid('player'), clubId: club.id, preferredPartnerId: null }, values);
+        data.players.push(p);
+        byName[row.name.toLowerCase()] = p;
+        added++;
+      }
+    });
+    // Link preferred partners by name once everyone exists.
+    var unknown = [];
+    pv.result.players.forEach(function (row) {
+      var p = byName[row.name.toLowerCase()];
+      if (!row.partnerName) { p.preferredPartnerId = null; return; }
+      var partner = byName[row.partnerName.toLowerCase()];
+      if (partner && partner.id !== p.id) p.preferredPartnerId = partner.id;
+      else { p.preferredPartnerId = null; unknown.push(row.name + ' → ' + row.partnerName); }
+    });
+    ui.importPreview = null;
+    flash('Imported players: ' + added + ' added, ' + updated + ' updated.' +
+      (unknown.length ? ' Preferred partner not found, so left empty for: ' + unknown.join('; ') + '.' : ''), unknown.length ? 'info' : 'ok');
+  }
+
+  function downloadText(text, fileName, type) {
+    var blob = new Blob([text], { type: type });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
   function makeCourts(count, startAt) {
@@ -916,19 +1035,13 @@
   }
 
   function exportBackup() {
-    var blob = new Blob([Store.makeBackup(data)], { type: 'application/json' });
-    var a = document.createElement('a');
     var d = new Date();
-    a.href = URL.createObjectURL(blob);
-    a.download = 'badders-backup-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    downloadText(Store.makeBackup(data), 'badders-backup-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json', 'application/json');
     flash('Backup downloaded.', 'ok');
   }
 
-  function importBackup() {
-    var input = $('#import-file');
+  function importBackup(inputId) {
+    var input = document.getElementById(inputId || 'import-file');
     var file = input && input.files[0];
     if (!file) { flash('Choose a backup file first.', 'error'); return render(); }
     var reader = new FileReader();
@@ -940,6 +1053,7 @@
         data = restored;
         ui.proposal = null;
         ui.scoreDrafts = {};
+        ui.importPreview = null;
         flash('Backup restored.', 'ok');
         commit();
       } catch (e) {
@@ -1036,7 +1150,10 @@
     'open-court': function (id) { toggleCourt(id, true); },
     'close-court': function (id) { toggleCourt(id, false); },
     'export': exportBackup,
-    'import': function () { importBackup(); return 'async'; },
+    'import': function (id) { importBackup(id); return 'async'; },
+    'download-template': function () { downloadText(Import.templateCsv(), 'badders-players-template.csv', 'text/csv'); },
+    'confirm-player-import': confirmPlayerImport,
+    'cancel-player-import': function () { ui.importPreview = null; },
     'reset-all': resetAll
   };
 
@@ -1070,6 +1187,10 @@
     commit();
   });
 
+  document.addEventListener('change', function (e) {
+    if (e.target.id === 'players-file' && e.target.files[0]) readPlayersFile(e.target.files[0]);
+  });
+
   // Keep typed-in scores when the page redraws.
   document.addEventListener('input', function (e) {
     var id = e.target.dataset && e.target.dataset.draft;
@@ -1081,6 +1202,7 @@
   window.addEventListener('hashchange', function () {
     ui.message = null;
     ui.editPlayerId = null;
+    ui.importPreview = null;
     render();
     window.scrollTo(0, 0);
   });
