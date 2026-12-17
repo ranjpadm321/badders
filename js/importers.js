@@ -15,15 +15,15 @@
 })(typeof self !== 'undefined' ? self : this, function (Logic) {
   'use strict';
 
-  var COLUMNS = ['Name', 'Strength', 'Gender', 'Preferred Partner', 'Play Type'];
+  var COLUMNS = ['Name', 'Strength', 'Gender', 'Preferred Partner', 'Play Type', 'Game Preference'];
 
   var TEMPLATE_ROWS = [
     COLUMNS,
-    ['Asha Patel', '62', 'F', 'Hana Kim', 'Level Doubles'],
-    ['Ben Carter', '48', 'M', '', 'All'],
-    ['Hana Kim', '58', 'F', 'Asha Patel', 'Level Doubles'],
-    ['Ivan Novak', '', 'Male', '', 'Singles'],
-    ['Jo Evans', '44', 'Female', '', 'Cross Doubles']
+    ['Asha Patel', '62', 'F', 'Hana Kim', 'Level Doubles', 'Competitive'],
+    ['Ben Carter', '48', 'M', '', 'All', 'Balanced'],
+    ['Hana Kim', '58', 'F', 'Asha Patel', 'Level Doubles', 'Balanced'],
+    ['Ivan Novak', '', 'Male', '', 'Singles', ''],
+    ['Jo Evans', '44', 'Female', '', 'Cross Doubles', 'Social']
   ];
 
   // ---------------------------------------------------------------------------
@@ -78,13 +78,23 @@
     strength: ['strength', 'strength in points', 'points', 'rating', 'level'],
     gender: ['gender', 'sex'],
     partner: ['preferred partner', 'partner', 'preferred partner name'],
-    playType: ['play type', 'playtype', 'type', 'game type']
+    playType: ['play type', 'playtype', 'type', 'game type'],
+    gamePreference: ['game preference', 'gamepreference', 'preference', 'game pref']
   };
 
   function parseGender(v) {
     var s = norm(v);
     if (s === 'm' || s === 'male' || s === 'man' || s === 'men') return 'M';
     if (s === 'f' || s === 'female' || s === 'woman' || s === 'women') return 'F';
+    return null;
+  }
+
+  function parseGamePreference(v) {
+    var s = norm(v);
+    if (!s) return Logic.DEFAULT_GAME_PREFERENCE;
+    if (/^soc/.test(s)) return Logic.GAME_PREFERENCES.SOCIAL;
+    if (/^bal/.test(s)) return Logic.GAME_PREFERENCES.BALANCED; // also catches "balenced"
+    if (/^comp/.test(s)) return Logic.GAME_PREFERENCES.COMPETITIVE;
     return null;
   }
 
@@ -100,7 +110,7 @@
   /**
    * Turn spreadsheet rows (first row = headings) into player records.
    * Returns { players: [...], errors: [{ row, message }], missingColumns: [...] }.
-   * Each player: { row, name, strength, gender, playType, partnerName }.
+   * Each player: { row, name, strength, gender, playType, gamePreference, partnerName }.
    */
   function rowsToPlayers(rows) {
     var result = { players: [], errors: [], missingColumns: [] };
@@ -140,6 +150,11 @@
         return result.errors.push({ row: rowNum, message: name + ': play type "' + cell('playType') + '" should be one of ' + Logic.PLAY_TYPE_LIST.join(', ') + '.' });
       }
 
+      var gamePreference = parseGamePreference(cell('gamePreference'));
+      if (!gamePreference) {
+        return result.errors.push({ row: rowNum, message: name + ': game preference "' + cell('gamePreference') + '" should be one of ' + Logic.GAME_PREFERENCE_LIST.join(', ') + '.' });
+      }
+
       seen[name.toLowerCase()] = true;
       result.players.push({
         row: rowNum,
@@ -147,6 +162,7 @@
         strength: Logic.round2(strength),
         gender: gender,
         playType: playType,
+        gamePreference: gamePreference,
         partnerName: cell('partner')
       });
     });
@@ -293,7 +309,8 @@
    */
   function playersToRows(players, nameOf) {
     return [COLUMNS].concat(players.map(function (p) {
-      return [p.name, p.strength, p.gender, p.preferredPartnerId ? (nameOf(p.preferredPartnerId) || '') : '', p.playType];
+      return [p.name, p.strength, p.gender, p.preferredPartnerId ? (nameOf(p.preferredPartnerId) || '') : '', p.playType,
+        p.gamePreference || Logic.DEFAULT_GAME_PREFERENCE];
     }));
   }
 
@@ -393,7 +410,7 @@
         return '<c r="' + ref + '"' + style + ' t="inlineStr"><is><t xml:space="preserve">' + xmlEscape(v) + '</t></is></c>';
       }).join('') + '</row>';
     }).join('');
-    var widths = [22, 10, 9, 22, 16];
+    var widths = [22, 10, 9, 22, 16, 18];
     var cols = '<cols>' + widths.map(function (w, i) {
       return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>';
     }).join('') + '</cols>';

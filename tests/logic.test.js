@@ -239,3 +239,34 @@ test('"All" players still respect the others\' gender rules', () => {
   ];
   assert.equal(L.pickNextGame(ps).relaxed, true);
 });
+
+// Six equally-owed players: A goes first (waited longest). A, B, C, G are
+// around 66-70; D and E are around 40.
+function levelSquad(prefs) {
+  const mk = (key, strength, idle) => player({ name: key, strength, idleMinutes: idle, playType: PT.ALL, gamePreference: prefs[key] || 'Balanced' });
+  return [mk('A', 70, 30), mk('B', 68, 1), mk('C', 67, 1), mk('G', 66, 1), mk('D', 42, 1), mk('E', 40, 1)];
+}
+const names = (g) => g.teamA.concat(g.teamB).map((p) => p.name).sort().join('');
+
+test('Balanced players are kept with players of a similar level', () => {
+  // 70+40 vs 68+42 would be perfectly even, but mixes levels; A, B, C, G is 1 point apart.
+  assert.equal(names(L.pickNextGame(levelSquad({}))), 'ABCG');
+});
+
+test('Social stronger players may play with weaker players', () => {
+  assert.equal(names(L.pickNextGame(levelSquad({ A: 'Social', B: 'Social' }))), 'ABDE');
+});
+
+test('Competitive weaker players may play with stronger players', () => {
+  assert.equal(names(L.pickNextGame(levelSquad({ D: 'Competitive', E: 'Competitive' }))), 'ABDE');
+});
+
+test('one Social player alone does not force a mixed-level game on Balanced players', () => {
+  assert.equal(names(L.pickNextGame(levelSquad({ A: 'Social' }))), 'ABCG');
+});
+
+test('players without a game preference count as Balanced', () => {
+  assert.equal(L.DEFAULT_GAME_PREFERENCE, 'Balanced');
+  const squad = levelSquad({}).map((p) => { const q = Object.assign({}, p); delete q.gamePreference; return q; });
+  assert.equal(names(L.pickNextGame(squad)), 'ABCG');
+});

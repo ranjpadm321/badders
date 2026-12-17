@@ -23,7 +23,7 @@ test('the template imports cleanly', () => {
 
 test('headings are matched loosely and play type defaults to All', () => {
   const r = I.rowsToPlayers([['player name', 'SEX', 'points'], ['Al', 'male', '61.5']]);
-  assert.deepEqual(r.players[0], { row: 2, name: 'Al', strength: 61.5, gender: 'M', playType: 'All', partnerName: '' });
+  assert.deepEqual(r.players[0], { row: 2, name: 'Al', strength: 61.5, gender: 'M', playType: 'All', gamePreference: 'Balanced', partnerName: '' });
 });
 
 test('bad rows are reported and skipped, good rows kept', () => {
@@ -69,4 +69,20 @@ test('xlsx export is a valid zip with the sheet inside', () => {
   assert.match(text, /xl\/worksheets\/sheet1\.xml/);
   assert.match(text, /<t xml:space="preserve">Al<\/t>/);
   assert.match(text, /<v>50<\/v>/);
+});
+
+test('game preference column: optional, defaults to Balanced, tolerant of spelling', () => {
+  const r = I.rowsToPlayers([
+    ['Name', 'Gender', 'Game Preference'],
+    ['A', 'M', 'social'], ['B', 'F', ''], ['C', 'M', 'Balenced'], ['D', 'F', 'COMPETITIVE'], ['E', 'M', 'Fierce']
+  ]);
+  assert.deepEqual(r.players.map((p) => p.gamePreference), ['Social', 'Balanced', 'Balanced', 'Competitive']);
+  assert.equal(r.errors.length, 1);
+  assert.equal(I.rowsToPlayers([['Name', 'Gender'], ['A', 'M']]).players[0].gamePreference, 'Balanced');
+});
+
+test('game preference survives export and re-import', () => {
+  const rows = I.playersToRows([{ id: 'a', name: 'A', strength: 50, gender: 'M', playType: 'All', gamePreference: 'Social' }], () => '');
+  assert.deepEqual(rows[0].slice(-1), ['Game Preference']);
+  assert.equal(I.rowsToPlayers(I.parseCsv(I.rowsToCsv(rows))).players[0].gamePreference, 'Social');
 });

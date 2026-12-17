@@ -206,6 +206,7 @@
       strength: p.strength,
       gender: p.gender,
       playType: p.playType,
+      gamePreference: p.gamePreference || Logic.DEFAULT_GAME_PREFERENCE,
       preferredPartnerId: p.preferredPartnerId || null,
       gamesPlayed: played,
       availableMinutes: available,
@@ -304,6 +305,7 @@
       '<li><b>Name</b> and <b>Gender</b> (M or F) are required.</li>' +
       '<li><b>Strength</b> is optional and defaults to 50.</li>' +
       '<li><b>Preferred Partner</b> is optional: use the partner\'s name exactly as it appears in the Name column or in your player list.</li>' +
+      '<li><b>Game Preference</b> is optional and defaults to Balanced. It can be ' + Logic.GAME_PREFERENCE_LIST.join(', ') + '.</li>' +
       '<li><b>Play Type</b> is optional and defaults to All. It can be ' + Logic.PLAY_TYPE_LIST.join(', ') + '.</li>' +
       '<li>A name that already exists at this club updates that player instead of adding a copy.</li>' +
       '<li>Excel files must be .xlsx (the first sheet is used). Older .xls files need to be saved as .xlsx or CSV first.</li>' +
@@ -331,10 +333,10 @@
           }).join('') + '</ul>';
         }
         if (r.players.length) {
-          html += '<table class="compact"><thead><tr><th>Row</th><th>Name</th><th>Strength</th><th>Gender</th><th>Play type</th><th>Preferred partner</th><th></th></tr></thead><tbody>' +
+          html += '<table class="compact"><thead><tr><th>Row</th><th>Name</th><th>Strength</th><th>Gender</th><th>Play type</th><th>Game preference</th><th>Preferred partner</th><th></th></tr></thead><tbody>' +
             r.players.map(function (p) {
               return '<tr><td>' + p.row + '</td><td>' + esc(p.name) + '</td><td>' + fmtStrength(p.strength) + '</td><td>' + p.gender +
-                '</td><td>' + esc(p.playType) + '</td><td>' + esc(p.partnerName) + '</td><td>' +
+                '</td><td>' + esc(p.playType) + '</td><td>' + esc(p.gamePreference) + '</td><td>' + esc(p.partnerName) + '</td><td>' +
                 (existing[p.name.toLowerCase()] ? '<span class="badge">updates existing</span>' : '<span class="badge">new</span>') + '</td></tr>';
             }).join('') + '</tbody></table>';
         }
@@ -390,7 +392,7 @@
     clubPlayers(club.id).forEach(function (p) { byName[p.name.toLowerCase()] = p; });
     var added = 0, updated = 0;
     pv.result.players.forEach(function (row) {
-      var values = { name: row.name, strength: row.strength, gender: row.gender, playType: row.playType };
+      var values = { name: row.name, strength: row.strength, gender: row.gender, playType: row.playType, gamePreference: row.gamePreference };
       var p = byName[row.name.toLowerCase()];
       if (p) { delete values.name; Object.assign(p, values); updated++; } // keep the existing spelling of the name
       else {
@@ -473,7 +475,7 @@
     if (!club) return needClub();
     var players = clubPlayers(club.id);
     var editing = ui.editPlayerId ? playerById(ui.editPlayerId) : null;
-    var p = editing || { name: '', strength: 50, gender: '', preferredPartnerId: '', playType: Logic.DEFAULT_PLAY_TYPE };
+    var p = editing || { name: '', strength: 50, gender: '', preferredPartnerId: '', playType: Logic.DEFAULT_PLAY_TYPE, gamePreference: Logic.DEFAULT_GAME_PREFERENCE };
 
     var partnerOptions = '<option value="">No preference</option>' + players
       .filter(function (x) { return !editing || x.id !== editing.id; })
@@ -497,12 +499,19 @@
       Logic.PLAY_TYPE_LIST.map(function (t) {
         return '<option' + (t === p.playType ? ' selected' : '') + '>' + t + '</option>';
       }).join('') + '</select></label>' +
+      '<label>Game preference<select name="gamePreference">' +
+      Logic.GAME_PREFERENCE_LIST.map(function (t) {
+        return '<option' + (t === (p.gamePreference || Logic.DEFAULT_GAME_PREFERENCE) ? ' selected' : '') + '>' + t + '</option>';
+      }).join('') + '</select></label>' +
       '</div>' +
       '<p class="muted small">' +
       '<b>All</b>: happy to play any game, singles or doubles, with anyone. ' +
       '<b>Singles</b>: singles against the same gender. <b>Mixed Singles</b>: singles against anyone. ' +
       '<b>Level Doubles</b>: doubles where all four players are the same gender. ' +
       '<b>Mixed Doubles</b>: each pair is one man and one woman. <b>Cross Doubles</b>: any pairing, e.g. M+M vs F+F.</p>' +
+      '<p class="muted small">Game preference: <b>Balanced</b> players are kept in games with players of a similar level. ' +
+      '<b>Social</b> players are happy to play with clearly weaker players. <b>Competitive</b> players are happy to play with clearly stronger players. ' +
+      'Either way the two sides are still matched as evenly as possible.</p>' +
       '<div class="row"><button type="submit" class="primary">Save</button>' +
       (editing ? '<button type="button" data-action="cancel-edit-player">Cancel</button>' : '') + '</div>' +
       '</form>';
@@ -514,11 +523,11 @@
 
     html += '<div class="card"><div class="row spread"><h2>Registered players (' + players.length + ')</h2>' +
       '<div class="row">' + exportButtons(club) + '<a class="button" href="#club">Import from file</a></div></div>' +
-      '<table><thead><tr><th>Name</th><th>Strength</th><th>Gender</th><th>Play type</th><th>Preferred partner</th><th></th></tr></thead><tbody>' +
+      '<table><thead><tr><th>Name</th><th>Strength</th><th>Gender</th><th>Play type</th><th>Game preference</th><th>Preferred partner</th><th></th></tr></thead><tbody>' +
       players.map(function (x) {
         var partner = x.preferredPartnerId ? playerById(x.preferredPartnerId) : null;
         return '<tr><td>' + esc(x.name) + '</td><td>' + fmtStrength(x.strength) + '</td><td>' + (x.gender === 'F' ? 'Female' : 'Male') +
-          '</td><td>' + esc(x.playType) + '</td><td>' + (partner ? esc(partner.name) : '<span class="muted">none</span>') +
+          '</td><td>' + esc(x.playType) + '</td><td>' + esc(x.gamePreference || Logic.DEFAULT_GAME_PREFERENCE) + '</td><td>' + (partner ? esc(partner.name) : '<span class="muted">none</span>') +
           '</td><td class="actions"><button class="link" data-action="edit-player" data-id="' + x.id + '">Edit</button>' +
           '<button class="link danger" data-action="delete-player" data-id="' + x.id + '">Delete</button></td></tr>';
       }).join('') + '</tbody></table></div>';
@@ -539,7 +548,8 @@
       strength: Logic.round2(strength),
       gender: gender,
       preferredPartnerId: form.partner.value || null,
-      playType: form.playType.value || Logic.DEFAULT_PLAY_TYPE
+      playType: form.playType.value || Logic.DEFAULT_PLAY_TYPE,
+      gamePreference: form.gamePreference.value || Logic.DEFAULT_GAME_PREFERENCE
     };
     var existing = ui.editPlayerId ? playerById(ui.editPlayerId) : null;
     if (existing) {

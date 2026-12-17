@@ -31,6 +31,9 @@
       if (!Array.isArray(data[k])) data[k] = [];
     });
     data.clubs.forEach(function (c) { if (!Array.isArray(c.courts)) c.courts = []; });
+    data.players.forEach(function (p) {
+      if (!p.gamePreference) p.gamePreference = root.BaddersLogic.DEFAULT_GAME_PREFERENCE;
+    });
     data.sessions.forEach(function (s) {
       ['attendees', 'games', 'pauses', 'closedCourtIds'].forEach(function (k) {
         if (!Array.isArray(s[k])) s[k] = [];

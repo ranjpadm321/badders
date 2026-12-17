@@ -41,6 +41,14 @@
 
   var DEFAULT_PLAY_TYPE = PLAY_TYPES.ALL;
 
+  var GAME_PREFERENCES = {
+    SOCIAL: 'Social',
+    BALANCED: 'Balanced',
+    COMPETITIVE: 'Competitive'
+  };
+  var GAME_PREFERENCE_LIST = [GAME_PREFERENCES.SOCIAL, GAME_PREFERENCES.BALANCED, GAME_PREFERENCES.COMPETITIVE];
+  var DEFAULT_GAME_PREFERENCE = GAME_PREFERENCES.BALANCED;
+
   function isSinglesType(t) {
     return t === PLAY_TYPES.SINGLES || t === PLAY_TYPES.MIXED_SINGLES;
   }
@@ -192,17 +200,42 @@
   }
 
   /**
+   * Penalty for putting players of very different strength in the same game.
+   * Each pair of players more than ctx.levelTolerance points apart adds
+   * ctx.levelWeight per point beyond that, unless either of them has said
+   * they're happy with it: the stronger is Social, or the weaker is Competitive.
+   */
+  function levelGapPenalty(players, ctx) {
+    var penalty = 0;
+    for (var i = 0; i < players.length; i++) {
+      for (var j = i + 1; j < players.length; j++) {
+        var strong = players[i].strength >= players[j].strength ? players[i] : players[j];
+        var weak = strong === players[i] ? players[j] : players[i];
+        var gap = strong.strength - weak.strength - ctx.levelTolerance;
+        if (gap <= 0) continue;
+        if (strong.gamePreference === GAME_PREFERENCES.SOCIAL) continue;
+        if (weak.gamePreference === GAME_PREFERENCES.COMPETITIVE) continue;
+        penalty += gap * ctx.levelWeight;
+      }
+    }
+    return penalty;
+  }
+
+  /**
    * Score a candidate game. Lower is better.
    *  - imbalance: difference in combined strength (the main goal)
    *  - fairness: how many fewer games these players are owed than the most-owed
    *  - preferred partners kept together get a bonus, split up get a penalty
    *  - repeating the same partner as their last game gets a small penalty
+   *  - level gap: players far apart in strength in the same game (on either
+   *    side) get a penalty, unless the stronger one is "Social" (happy to play
+   *    down) or the weaker one is "Competitive" (happy to play up)
    */
   function scoreGame(teamA, teamB, ctx) {
     var imbalance = Math.abs(teamStrength(teamA) - teamStrength(teamB));
     var all = teamA.concat(teamB);
     var fairness = sum(all.map(function (p) { return ctx.topOwed - p.owed; }));
-    var score = imbalance + ctx.fairnessWeight * fairness;
+    var score = imbalance + ctx.fairnessWeight * fairness + levelGapPenalty(all, ctx);
 
     if (teamA.length === 2) {
       var teams = [teamA, teamB];
@@ -236,8 +269,10 @@
    *     enough players can play doubles, otherwise singles.
    *  3. Take the other most-owed players who can play that kind of game (and
    *     anyone within half a game of them) and try every line-up that includes
-   *     the anchor. Keep the one with the
-   *     closest combined strengths, nudged by fairness and preferred partners.
+   *     the anchor. Keep the one with the closest combined strengths, nudged
+   *     by fairness, preferred partners and game preference (Balanced players
+   *     are kept with players of a similar level; Social and Competitive
+   *     players allow wider gaps).
    *  4. If nobody fits the anchor's gender rules, try again ignoring them, and
    *     if the anchor still can't get a game, move on to the next player.
    *
@@ -250,9 +285,12 @@
     // Players within this many games of the cut-off count as equally owed.
     var poolSlack = options.poolSlack != null ? options.poolSlack : 0.5;
     var ctx = {
-      fairnessWeight: options.fairnessWeight != null ? options.fairnessWeight : 8,
+      fairnessWeight: options.fairnessWeight != null ? options.fairnessWeight : 20,
       partnerBonus: options.partnerBonus != null ? options.partnerBonus : 6,
       repeatPenalty: options.repeatPenalty != null ? options.repeatPenalty : 2,
+      // Players within this many points count as the same level.
+      levelTolerance: options.levelTolerance != null ? options.levelTolerance : 10,
+      levelWeight: options.levelWeight != null ? options.levelWeight : 0.25,
       topOwed: 0
     };
 
@@ -357,6 +395,9 @@
     PLAY_TYPES: PLAY_TYPES,
     PLAY_TYPE_LIST: PLAY_TYPE_LIST,
     DEFAULT_PLAY_TYPE: DEFAULT_PLAY_TYPE,
+    GAME_PREFERENCES: GAME_PREFERENCES,
+    GAME_PREFERENCE_LIST: GAME_PREFERENCE_LIST,
+    DEFAULT_GAME_PREFERENCE: DEFAULT_GAME_PREFERENCE,
     DEFAULT_SETTINGS: DEFAULT_SETTINGS,
     isSinglesType: isSinglesType,
     doublesKind: doublesKind,
