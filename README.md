@@ -1,1 +1,62 @@
-# badders
+# Badders
+
+A badminton session manager that runs entirely in your web browser. Add your club, courts and players, run a session, and let the app pick fair, evenly matched games and keep player strengths up to date.
+
+There is no server and no sign-up. All data is saved in your browser on this computer (in `localStorage`). Use **Backup & settings → Download backup** to keep a copy or move to another computer.
+
+## How to run it
+
+1. Download the code: on GitHub press **Code → Download ZIP** and unzip it (or `git clone` it).
+2. Double-click `index.html`. It opens in your browser and is ready to use.
+
+That's it. Nothing to install. It works in any recent Chrome, Edge, Firefox or Safari.
+
+> Your data belongs to the browser you use. If you open the app in a different browser, or clear your browsing data, you will start empty. Download a backup regularly.
+
+## How to use it
+
+1. **Club**: enter the club name and how many courts you have, then **Save**. You can rename courts here too.
+2. **Players**: add each player with a name, strength (default 50), gender, an optional preferred partner and a play type (default Level Doubles).
+3. **Sessions**: add a session with a start and end date and time. Press **Start** when play begins. Only one session can be in progress at a time.
+4. **Current session**:
+   - Add players from the registered list as they arrive (or **Add all**). Remove them if they leave.
+   - Press **Choose next game** to get a suggested game, then pick a free court and **Assign to court**. Or press **Pick a game for this court** on a free court to do both in one go.
+   - When a game ends, type the scores under the court and **Save score**. Strengths update straight away.
+   - **Close court** / **Open court** to control which courts can be used. Games only go to open courts.
+   - **Pause** stops the clock (paused time doesn't count when working out who is owed games), **Complete** finishes the session, **Abandon** cancels it.
+5. **Sessions → Details** shows each player's games, strength, wins and losses for that session.
+
+## How games are picked
+
+The aim is fair, balanced games.
+
+1. **Who plays next.** For every waiting player the app works out how many games they "should" have had: the session's average games per minute × the minutes they have been available (paused time excluded). Players furthest behind go first. A player who arrives late is only owed games for the time they have been there, so they don't get extra games to catch up. Ties go to whoever has waited longest.
+2. **What kind of game.** The player most owed a game decides singles or doubles, based on their play type.
+3. **Who against whom.** From the players most owed a game (and anyone within half a game of them), the app tries every line-up and picks the one where the two sides' total strengths are closest. It uses each player's current strength.
+4. **Preferred partners** are put on the same side when they are in the same game, as long as it doesn't make the game much less even. The app also avoids giving someone the same partner twice in a row where it can.
+5. **Play types:**
+   - Singles: singles against the same gender.
+   - Mixed Singles: singles against anyone.
+   - Level Doubles: all four players the same gender.
+   - Mixed Doubles: each side is one man and one woman.
+   - Cross Doubles: any pairing, e.g. M+M vs F+F.
+
+   If nobody waiting fits these rules, the app relaxes the gender rules (it never mixes singles players into doubles) and labels the game "play type relaxed" so you can see why.
+
+## How strengths change
+
+After each game:
+
+- Every winner goes up, and every loser goes down, by **score difference × 0.1**. So 21–15 is ±0.6 and 21–5 is ±1.6.
+- If the **weaker side wins** (lower total strength), each winner gets an extra **+0.05** and each loser an extra **−0.05**.
+- If the stronger side wins, there is no extra.
+
+Both numbers can be changed on **Backup & settings**.
+
+## For developers
+
+- Plain HTML, CSS and JavaScript. No build step and no dependencies.
+- `js/logic.js`: game picking and strength rules (no browser code, so it is unit tested).
+- `js/store.js`: saving, loading, backup and restore.
+- `js/app.js`: the pages.
+- Run the tests with Node.js 18 or newer: `npm test` (or `node --test`).

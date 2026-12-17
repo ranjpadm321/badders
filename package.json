@@ -1,0 +1,9 @@
+{
+  "name": "badders",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Badminton session manager that runs in the browser and stores data locally.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

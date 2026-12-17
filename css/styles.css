@@ -1,0 +1,131 @@
+:root {
+  --bg: #f4f6f8;
+  --card: #fff;
+  --ink: #1d2733;
+  --muted: #6b7785;
+  --line: #dde3e9;
+  --accent: #1a7f5a;
+  --accent-ink: #fff;
+  --danger: #b42318;
+  --warn-bg: #fff6e0;
+  --ok-bg: #e6f6ee;
+  --err-bg: #fdecea;
+  --radius: 10px;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+header {
+  background: #12324a;
+  color: #fff;
+  padding: 10px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+.brand { font-weight: 700; font-size: 18px; }
+.club-name { font-weight: 400; opacity: .8; margin-left: 6px; font-size: 15px; }
+.live { color: #7ee2a8; font-size: 13px; margin-left: 10px; font-weight: 600; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; }
+nav a { color: #dbe7f0; text-decoration: none; padding: 6px 10px; border-radius: 6px; }
+nav a:hover { background: rgba(255,255,255,.1); }
+nav a.active { background: #fff; color: #12324a; }
+main { max-width: 1200px; margin: 0 auto; padding: 16px 20px 60px; }
+h1 { font-size: 24px; margin: 8px 0 16px; }
+h2 { font-size: 17px; margin: 0 0 12px; }
+h3 { font-size: 15px; margin: 0; }
+a { color: #1f5f8b; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; font-weight: 400; }
+.up { color: var(--accent); font-weight: 600; }
+.down { color: var(--danger); font-weight: 600; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+label { display: block; margin-bottom: 12px; font-weight: 600; font-size: 14px; }
+label.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0 12px 8px 0; font-weight: 400; }
+input, select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  font: inherit;
+  border: 1px solid #c5ced8;
+  border-radius: 6px;
+  background: #fff;
+}
+label.inline input, label.inline select { display: inline-block; width: auto; margin: 0; }
+input[type=file] { border: 0; padding: 0; width: auto; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 12px; padding: 10px 12px 4px; }
+legend { font-weight: 600; font-size: 14px; padding: 0 4px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 16px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row.spread { justify-content: space-between; }
+button, .button {
+  font: inherit;
+  padding: 7px 14px;
+  border-radius: 6px;
+  border: 1px solid #c5ced8;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+button:hover, .button:hover { background: #f0f3f6; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.primary, .button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button.primary:hover, .button.primary:hover { background: #156a4b; }
+button.danger, .button.danger { color: var(--danger); }
+button.link:not(.button) {
+  border: 0; background: none; padding: 2px 4px; color: #1f5f8b; text-decoration: underline;
+}
+button.link.danger:not(.button) { color: var(--danger); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 13px; color: var(--muted); font-weight: 600; }
+td.actions { white-space: nowrap; text-align: right; }
+table.compact td, table.compact th { padding: 5px 4px; }
+ul.plain { list-style: none; padding: 0; margin: 0; }
+ul.plain li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.badge { background: #e8eef3; color: #34495e; border-radius: 999px; padding: 1px 8px; font-size: 12px; }
+.status { border-radius: 999px; padding: 2px 10px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.status-scheduled { background: #e8eef3; color: #34495e; }
+.status-in_progress { background: var(--ok-bg); color: var(--accent); }
+.status-paused { background: var(--warn-bg); color: #8a5a00; }
+.status-completed { background: #e7ecff; color: #3240a0; }
+.status-abandoned { background: var(--err-bg); color: var(--danger); }
+.flash { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+.flash.ok { background: var(--ok-bg); }
+.flash.info { background: #e8f1fb; }
+.flash.error { background: var(--err-bg); color: var(--danger); }
+.flash button.link { text-decoration: none; font-size: 18px; color: inherit; }
+.notice { background: var(--warn-bg); padding: 10px 14px; border-radius: 8px; margin: 0 0 16px; }
+.session-bar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+.courts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.court { background: var(--card); border: 2px solid #b9d8c8; border-radius: var(--radius); padding: 12px; }
+.court.busy { border-color: var(--accent); }
+.court.closed { background: #eceff2; border-color: #c9d0d7; border-style: dashed; }
+.court h3 { margin-bottom: 4px; }
+.score-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.score-row input { width: 70px; font-size: 18px; text-align: center; margin: 0; }
+.score .row { margin-top: 10px; }
+.team div:first-child { font-weight: 600; }
+.team div { font-weight: 600; }
+.team .muted { font-weight: 400; }
+.proposal { border-top: 1px solid var(--line); padding-top: 12px; }
+.match { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 6px; }
+.match .team { background: #f4f8fb; border-radius: 8px; padding: 8px 12px; min-width: 150px; }
+.vs { color: var(--muted); font-weight: 700; }
