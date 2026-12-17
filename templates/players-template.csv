@@ -1,6 +1,6 @@
-Name,Strength,Gender,Preferred Partner,Play Type
-Asha Patel,62,F,Hana Kim,Level Doubles
-Ben Carter,48,M,,Mixed Doubles
-Hana Kim,58,F,Asha Patel,Level Doubles
-Ivan Novak,,Male,,Singles
-Jo Evans,44,Female,,Cross Doubles
+Name,Strength,Gender,Preferred Partner,Play Type,Game Preference
+Asha Patel,62,F,Hana Kim,Level Doubles,Competitive
+Ben Carter,48,M,,All,Balanced
+Hana Kim,58,F,Asha Patel,Level Doubles,Balanced
+Ivan Novak,,Male,,Singles,
+Jo Evans,44,Female,,Cross Doubles,Social

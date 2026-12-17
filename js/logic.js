@@ -18,9 +18,11 @@
     MIXED_SINGLES: 'Mixed Singles',
     LEVEL_DOUBLES: 'Level Doubles',
     MIXED_DOUBLES: 'Mixed Doubles',
-    CROSS_DOUBLES: 'Cross Doubles'
+    CROSS_DOUBLES: 'Cross Doubles',
+    ALL: 'All'
   };
   var PLAY_TYPE_LIST = [
+    PLAY_TYPES.ALL,
     PLAY_TYPES.SINGLES,
     PLAY_TYPES.MIXED_SINGLES,
     PLAY_TYPES.LEVEL_DOUBLES,
@@ -37,8 +39,30 @@
     minStrength: 1
   };
 
+  var DEFAULT_PLAY_TYPE = PLAY_TYPES.ALL;
+
+  var GAME_PREFERENCES = {
+    SOCIAL: 'Social',
+    BALANCED: 'Balanced',
+    COMPETITIVE: 'Competitive'
+  };
+  var GAME_PREFERENCE_LIST = [GAME_PREFERENCES.SOCIAL, GAME_PREFERENCES.BALANCED, GAME_PREFERENCES.COMPETITIVE];
+  var DEFAULT_GAME_PREFERENCE = GAME_PREFERENCES.BALANCED;
+
   function isSinglesType(t) {
     return t === PLAY_TYPES.SINGLES || t === PLAY_TYPES.MIXED_SINGLES;
+  }
+
+  /** Can this player play a game with this many players (2 = singles, 4 = doubles)? */
+  function canPlaySize(player, size) {
+    if (player.playType === PLAY_TYPES.ALL) return true;
+    return isSinglesType(player.playType) === (size === 2);
+  }
+
+  /** Game sizes to try when this player is first in line, in order of preference. */
+  function sizesFor(player) {
+    if (player.playType === PLAY_TYPES.ALL) return [4, 2]; // doubles if possible, else singles
+    return isSinglesType(player.playType) ? [2] : [4];
   }
 
   function sum(arr) {
@@ -70,12 +94,13 @@
    * strict = true follows the player's play type exactly.
    * strict = false (fallback) only keeps singles players in singles and doubles
    * players in doubles, ignoring the gender rules.
+   * Players with play type "All" accept any game.
    */
   function playerAccepts(player, teamA, teamB, strict) {
     var singlesGame = teamA.length === 1;
     var type = player.playType;
-    if (singlesGame !== isSinglesType(type)) return false;
-    if (!strict) return true;
+    if (!canPlaySize(player, singlesGame ? 2 : 4)) return false;
+    if (!strict || type === PLAY_TYPES.ALL) return true;
     if (singlesGame) {
       var sameGender = teamA[0].gender === teamB[0].gender;
       if (type === PLAY_TYPES.SINGLES) return sameGender;
@@ -175,17 +200,42 @@
   }
 
   /**
+   * Penalty for putting players of very different strength in the same game.
+   * Each pair of players more than ctx.levelTolerance points apart adds
+   * ctx.levelWeight per point beyond that, unless either of them has said
+   * they're happy with it: the stronger is Social, or the weaker is Competitive.
+   */
+  function levelGapPenalty(players, ctx) {
+    var penalty = 0;
+    for (var i = 0; i < players.length; i++) {
+      for (var j = i + 1; j < players.length; j++) {
+        var strong = players[i].strength >= players[j].strength ? players[i] : players[j];
+        var weak = strong === players[i] ? players[j] : players[i];
+        var gap = strong.strength - weak.strength - ctx.levelTolerance;
+        if (gap <= 0) continue;
+        if (strong.gamePreference === GAME_PREFERENCES.SOCIAL) continue;
+        if (weak.gamePreference === GAME_PREFERENCES.COMPETITIVE) continue;
+        penalty += gap * ctx.levelWeight;
+      }
+    }
+    return penalty;
+  }
+
+  /**
    * Score a candidate game. Lower is better.
    *  - imbalance: difference in combined strength (the main goal)
    *  - fairness: how many fewer games these players are owed than the most-owed
    *  - preferred partners kept together get a bonus, split up get a penalty
    *  - repeating the same partner as their last game gets a small penalty
+   *  - level gap: players far apart in strength in the same game (on either
+   *    side) get a penalty, unless the stronger one is "Social" (happy to play
+   *    down) or the weaker one is "Competitive" (happy to play up)
    */
   function scoreGame(teamA, teamB, ctx) {
     var imbalance = Math.abs(teamStrength(teamA) - teamStrength(teamB));
     var all = teamA.concat(teamB);
     var fairness = sum(all.map(function (p) { return ctx.topOwed - p.owed; }));
-    var score = imbalance + ctx.fairnessWeight * fairness;
+    var score = imbalance + ctx.fairnessWeight * fairness + levelGapPenalty(all, ctx);
 
     if (teamA.length === 2) {
       var teams = [teamA, teamB];
@@ -215,11 +265,14 @@
    * How it works:
    *  1. Rank waiting players by who is most owed a game (see rankByFairness).
    *  2. The top player is the "anchor": they will definitely play, and their
-   *     play type decides singles or doubles.
-   *  3. Take the other most-owed players who want the same kind of game (and
+   *     play type decides singles or doubles. An "All" anchor gets doubles if
+   *     enough players can play doubles, otherwise singles.
+   *  3. Take the other most-owed players who can play that kind of game (and
    *     anyone within half a game of them) and try every line-up that includes
-   *     the anchor. Keep the one with the
-   *     closest combined strengths, nudged by fairness and preferred partners.
+   *     the anchor. Keep the one with the closest combined strengths, nudged
+   *     by fairness, preferred partners and game preference (Balanced players
+   *     are kept with players of a similar level; Social and Competitive
+   *     players allow wider gaps).
    *  4. If nobody fits the anchor's gender rules, try again ignoring them, and
    *     if the anchor still can't get a game, move on to the next player.
    *
@@ -232,9 +285,12 @@
     // Players within this many games of the cut-off count as equally owed.
     var poolSlack = options.poolSlack != null ? options.poolSlack : 0.5;
     var ctx = {
-      fairnessWeight: options.fairnessWeight != null ? options.fairnessWeight : 8,
+      fairnessWeight: options.fairnessWeight != null ? options.fairnessWeight : 20,
       partnerBonus: options.partnerBonus != null ? options.partnerBonus : 6,
       repeatPenalty: options.repeatPenalty != null ? options.repeatPenalty : 2,
+      // Players within this many points count as the same level.
+      levelTolerance: options.levelTolerance != null ? options.levelTolerance : 10,
+      levelWeight: options.levelWeight != null ? options.levelWeight : 0.25,
       topOwed: 0
     };
 
@@ -242,48 +298,51 @@
     if (ranked.length < 2) return null;
     ctx.topOwed = ranked[0].owed;
 
-    var passes = [true, false];
-    for (var ai = 0; ai < ranked.length; ai++) {
-      var anchor = ranked[ai];
-      var singles = isSinglesType(anchor.playType);
-      var size = singles ? 2 : 4;
+    function tryGame(anchor, ai, size, strict) {
       var sameKind = ranked.filter(function (p) {
-        return p.id !== anchor.id && isSinglesType(p.playType) === singles;
+        return p.id !== anchor.id && canPlaySize(p, size);
       });
-      if (sameKind.length < size - 1) continue;
-
-      for (var pi = 0; pi < passes.length; pi++) {
-        var strict = passes[pi];
-        // Start with the players who are (nearly) as owed as the last one
-        // needed to fill the game, then widen the pool until we find a valid
-        // game or run out of players.
-        var cutoff = sameKind[size - 2].owed - poolSlack;
-        var startSize = size - 1;
-        while (startSize < sameKind.length && sameKind[startSize].owed >= cutoff) startSize++;
-        for (var poolSize = Math.max(startSize, size - 1 + poolExtra); ; poolSize += 4) {
-          var pool = sameKind.slice(0, poolSize);
-          var best = null;
-          combinations(pool, size - 1).forEach(function (others) {
-            var group = [anchor].concat(others);
-            splits(group).forEach(function (s) {
-              if (!gameAcceptable(s[0], s[1], strict)) return;
-              var r = scoreGame(s[0], s[1], ctx);
-              if (!best || r.score < best.score - 1e-9) {
-                best = { score: r.score, imbalance: r.imbalance, teamA: s[0], teamB: s[1] };
-              }
-            });
+      if (sameKind.length < size - 1) return null;
+      // Start with the players who are (nearly) as owed as the last one
+      // needed to fill the game, then widen the pool until we find a valid
+      // game or run out of players.
+      var cutoff = sameKind[size - 2].owed - poolSlack;
+      var startSize = size - 1;
+      while (startSize < sameKind.length && sameKind[startSize].owed >= cutoff) startSize++;
+      for (var poolSize = Math.max(startSize, size - 1 + poolExtra); ; poolSize += 4) {
+        var pool = sameKind.slice(0, poolSize);
+        var best = null;
+        combinations(pool, size - 1).forEach(function (others) {
+          var group = [anchor].concat(others);
+          splits(group).forEach(function (s) {
+            if (!gameAcceptable(s[0], s[1], strict)) return;
+            var r = scoreGame(s[0], s[1], ctx);
+            if (!best || r.score < best.score - 1e-9) {
+              best = { score: r.score, imbalance: r.imbalance, teamA: s[0], teamB: s[1] };
+            }
           });
-          if (best) {
-            return {
-              teamA: best.teamA,
-              teamB: best.teamB,
-              type: gameLabel(best.teamA, best.teamB),
-              imbalance: round2(best.imbalance),
-              relaxed: !strict,
-              skipped: ranked.slice(0, ai).map(function (p) { return p.id; })
-            };
-          }
-          if (poolSize >= sameKind.length) break;
+        });
+        if (best) {
+          return {
+            teamA: best.teamA,
+            teamB: best.teamB,
+            type: gameLabel(best.teamA, best.teamB),
+            imbalance: round2(best.imbalance),
+            relaxed: !strict,
+            skipped: ranked.slice(0, ai).map(function (p) { return p.id; })
+          };
+        }
+        if (poolSize >= sameKind.length) return null;
+      }
+    }
+
+    for (var ai = 0; ai < ranked.length; ai++) {
+      var sizes = sizesFor(ranked[ai]);
+      // Keep everyone's gender rules if any game size allows it, before relaxing them.
+      for (var strictPass = 0; strictPass < 2; strictPass++) {
+        for (var si = 0; si < sizes.length; si++) {
+          var game = tryGame(ranked[ai], ai, sizes[si], strictPass === 0);
+          if (game) return game;
         }
       }
     }
@@ -335,6 +394,10 @@
   return {
     PLAY_TYPES: PLAY_TYPES,
     PLAY_TYPE_LIST: PLAY_TYPE_LIST,
+    DEFAULT_PLAY_TYPE: DEFAULT_PLAY_TYPE,
+    GAME_PREFERENCES: GAME_PREFERENCES,
+    GAME_PREFERENCE_LIST: GAME_PREFERENCE_LIST,
+    DEFAULT_GAME_PREFERENCE: DEFAULT_GAME_PREFERENCE,
     DEFAULT_SETTINGS: DEFAULT_SETTINGS,
     isSinglesType: isSinglesType,
     doublesKind: doublesKind,

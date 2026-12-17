@@ -187,3 +187,86 @@ test('simulated session: games stay even across players', () => {
   const counts = Object.values(played);
   assert.ok(Math.max(...counts) - Math.min(...counts) <= 1, 'games per player: ' + counts.join(','));
 });
+
+test('"All" is the default and first play type', () => {
+  assert.equal(L.DEFAULT_PLAY_TYPE, 'All');
+  assert.equal(L.PLAY_TYPE_LIST[0], 'All');
+});
+
+test('"All" players get doubles when four can play, with any gender mix', () => {
+  const ps = [
+    player({ playType: PT.ALL, gender: 'M', strength: 60 }),
+    player({ playType: PT.ALL, gender: 'F', strength: 55 }),
+    player({ playType: PT.ALL, gender: 'M', strength: 45 }),
+    player({ playType: PT.ALL, gender: 'F', strength: 40 })
+  ];
+  const g = L.pickNextGame(ps);
+  assert.equal(g.teamA.length, 2);
+  assert.equal(g.relaxed, false);
+  assert.equal(g.imbalance, 0); // 60+40 vs 55+45
+});
+
+test('"All" players get singles when only two are waiting', () => {
+  const g = L.pickNextGame([player({ playType: PT.ALL, gender: 'M' }), player({ playType: PT.ALL, gender: 'F' })]);
+  assert.equal(g.teamA.length, 1);
+  assert.equal(g.relaxed, false);
+});
+
+test('"All" players fill in for singles and doubles players', () => {
+  const singlesFan = player({ playType: PT.SINGLES, gender: 'F', gamesPlayed: 0 });
+  const flexible = player({ playType: PT.ALL, gender: 'F', gamesPlayed: 1 });
+  const g = L.pickNextGame([singlesFan, flexible]);
+  assert.equal(g.teamA.length, 1);
+  assert.equal(g.relaxed, false);
+
+  const mixed = [
+    player({ playType: PT.MIXED_DOUBLES, gender: 'M', strength: 50 }),
+    player({ playType: PT.MIXED_DOUBLES, gender: 'F', strength: 50 }),
+    player({ playType: PT.ALL, gender: 'M', strength: 50 }),
+    player({ playType: PT.ALL, gender: 'F', strength: 50 })
+  ];
+  const g2 = L.pickNextGame(mixed);
+  assert.equal(g2.type, PT.MIXED_DOUBLES);
+  assert.equal(g2.relaxed, false);
+});
+
+test('"All" players still respect the others\' gender rules', () => {
+  // Three men who want Level Doubles and one woman who plays anything:
+  // the only game is relaxed, because the men want all-male doubles.
+  const ps = [
+    player({ playType: PT.LEVEL_DOUBLES, gender: 'M' }), player({ playType: PT.LEVEL_DOUBLES, gender: 'M' }),
+    player({ playType: PT.LEVEL_DOUBLES, gender: 'M' }), player({ playType: PT.ALL, gender: 'F' })
+  ];
+  assert.equal(L.pickNextGame(ps).relaxed, true);
+});
+
+// Six equally-owed players: A goes first (waited longest). A, B, C, G are
+// around 66-70; D and E are around 40.
+function levelSquad(prefs) {
+  const mk = (key, strength, idle) => player({ name: key, strength, idleMinutes: idle, playType: PT.ALL, gamePreference: prefs[key] || 'Balanced' });
+  return [mk('A', 70, 30), mk('B', 68, 1), mk('C', 67, 1), mk('G', 66, 1), mk('D', 42, 1), mk('E', 40, 1)];
+}
+const names = (g) => g.teamA.concat(g.teamB).map((p) => p.name).sort().join('');
+
+test('Balanced players are kept with players of a similar level', () => {
+  // 70+40 vs 68+42 would be perfectly even, but mixes levels; A, B, C, G is 1 point apart.
+  assert.equal(names(L.pickNextGame(levelSquad({}))), 'ABCG');
+});
+
+test('Social stronger players may play with weaker players', () => {
+  assert.equal(names(L.pickNextGame(levelSquad({ A: 'Social', B: 'Social' }))), 'ABDE');
+});
+
+test('Competitive weaker players may play with stronger players', () => {
+  assert.equal(names(L.pickNextGame(levelSquad({ D: 'Competitive', E: 'Competitive' }))), 'ABDE');
+});
+
+test('one Social player alone does not force a mixed-level game on Balanced players', () => {
+  assert.equal(names(L.pickNextGame(levelSquad({ A: 'Social' }))), 'ABCG');
+});
+
+test('players without a game preference count as Balanced', () => {
+  assert.equal(L.DEFAULT_GAME_PREFERENCE, 'Balanced');
+  const squad = levelSquad({}).map((p) => { const q = Object.assign({}, p); delete q.gamePreference; return q; });
+  assert.equal(names(L.pickNextGame(squad)), 'ABCG');
+});
