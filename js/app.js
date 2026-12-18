@@ -193,7 +193,8 @@
     });
 
     var lastInterval = att.intervals[att.intervals.length - 1];
-    var idleFrom = lastGame ? Date.parse(lastGame.endedAt) : Date.parse(lastInterval.from);
+    // Waiting time counts from their last game, or from when they arrived or came back from a break.
+    var idleFrom = Math.max(lastGame ? Date.parse(lastGame.endedAt) : 0, Date.parse(lastInterval.from));
     var lastPartnerIds = [];
     if (lastGame && lastGame.teamA.length === 2) {
       var team = lastGame.teamA.indexOf(playerId) >= 0 ? lastGame.teamA : lastGame.teamB;
@@ -905,18 +906,22 @@
     var rankOf = {};
     ranked.forEach(function (p, i) { rankOf[p.id] = { pos: i + 1, info: p }; });
     var present = presentPlayerIds(s);
-    var notHere = clubPlayers(club.id).filter(function (p) { return present.indexOf(p.id) < 0; });
+    var onBreak = s.attendees.filter(function (a) { return a.onBreak; }).map(function (a) { return a.playerId; });
+    var notHere = clubPlayers(club.id).filter(function (p) { return present.indexOf(p.id) < 0 && onBreak.indexOf(p.id) < 0; });
 
-    var here = present.map(function (id) { return playerById(id); }).filter(Boolean);
+    var here = present.concat(onBreak).map(function (id) { return playerById(id); }).filter(Boolean);
     here.sort(function (a, b) {
       var ra = rankOf[a.id], rb = rankOf[b.id];
+      var ba = onBreak.indexOf(a.id) >= 0, bb = onBreak.indexOf(b.id) >= 0;
+      if (ba !== bb) return ba ? 1 : -1; // players on a break go to the bottom
       if (ra && rb) return ra.pos - rb.pos;
       if (ra) return -1;
       if (rb) return 1;
       return a.name.localeCompare(b.name);
     });
 
-    var html = '<aside id="players-area"><div class="card"><h2>Playing now (' + here.length + ')</h2>';
+    var html = '<aside id="players-area"><div class="card"><h2>Playing now (' + (here.length - onBreak.length) + ')' +
+      (onBreak.length ? ' <span class="muted small">' + onBreak.length + ' on a break</span>' : '') + '</h2>';
     if (!here.length) {
       html += '<p class="muted">Nobody yet. Add players from the list below as they arrive.</p>';
     } else {
@@ -924,13 +929,19 @@
         here.map(function (p) {
           var st = sessionStats(s, p.id);
           var r = rankOf[p.id];
-          var where = busy[p.id]
-            ? '<span class="muted small">on ' + esc((club.courts.find(function (c) { return c.id === busy[p.id].courtId; }) || {}).name || 'court') + '</span>'
-            : '<span class="muted small">waiting ' + Math.round(r.info.idleMinutes) + 'm</span>';
-          return '<tr><td>' + (r ? r.pos : '') + '</td><td>' + esc(p.name) + ' <span class="muted small">' + p.gender + ' · ' +
+          var paused = onBreak.indexOf(p.id) >= 0;
+          var where = paused
+            ? '<span class="on-break small">on a break since ' + fmtTime(attendee(s, p.id).breakSince) + '</span>'
+            : busy[p.id]
+              ? '<span class="muted small">on ' + esc((club.courts.find(function (c) { return c.id === busy[p.id].courtId; }) || {}).name || 'court') + '</span>'
+              : '<span class="muted small">waiting ' + Math.round(r.info.idleMinutes) + 'm</span>';
+          var actions = paused
+            ? btn('unpause-player', p.id, 'Unpause') + btn('leave-session', p.id, 'Remove', 'danger')
+            : busy[p.id] ? '' : btn('pause-player', p.id, 'Pause') + btn('leave-session', p.id, 'Remove', 'danger');
+          return '<tr' + (paused ? ' class="paused-player"' : '') + '><td>' + (r ? r.pos : '') + '</td><td>' + esc(p.name) + ' <span class="muted small">' + p.gender + ' · ' +
             esc(shortType(p.playType)) + '</span><br>' + where + '</td><td>' + fmtStrength(p.strength) + '</td><td>' + st.games +
             (st.games ? ' <span class="muted small">(' + st.won + 'W ' + st.lost + 'L)</span>' : '') + '</td><td>' +
-            (busy[p.id] ? '' : btn('leave-session', p.id, 'Remove', 'danger')) + '</td></tr>';
+            actions + '</td></tr>';
         }).join('') + '</tbody></table><p class="muted small"># is the order in which waiting players are owed a game.</p>';
     }
     html += '</div><div class="card"><div class="row spread"><h2>Registered players</h2>' +
@@ -939,8 +950,7 @@
       html += '<p class="muted">' + (clubPlayers(club.id).length ? 'Everyone is in the session.' : 'No players registered. <a href="#players">Add players</a>.') + '</p>';
     } else {
       html += '<ul class="plain">' + notHere.map(function (p) {
-        return '<li class="row spread"><span>' + esc(p.name) + ' <span class="muted small">' + fmtStrength(p.strength) + ' · ' + p.gender + ' · ' +
-          esc(shortType(p.playType)) + '</span></span>' + btn('join-session', p.id, 'Add') + '</li>';
+        return '<li class="row spread"><span>' + esc(p.name) + '</span>' + btn('join-session', p.id, 'Add') + '</li>';
       }).join('') + '</ul>';
     }
     return html + '</div></aside>';
@@ -956,11 +966,34 @@
     var now = nowIso();
     if (!att) s.attendees.push({ playerId: playerId, intervals: [{ from: now, to: null }] });
     else if (!isPresent(att)) att.intervals.push({ from: now, to: null });
+    if (att) { att.onBreak = false; att.breakSince = null; }
+  }
+
+  /**
+   * A player taking a break stays on the session list but isn't picked for
+   * games, and their break doesn't count as time they were available, so they
+   * aren't owed extra games for it when they come back.
+   */
+  function pausePlayer(playerId) {
+    var s = activeSession();
+    var att = attendee(s, playerId);
+    if (!att || !isPresent(att)) return;
+    if (busyPlayerIds(s)[playerId]) return flash('That player is on court. Save or cancel their game first.', 'error');
+    var now = nowIso();
+    att.intervals[att.intervals.length - 1].to = now;
+    att.onBreak = true;
+    att.breakSince = now;
+    if (ui.proposal && ui.proposal.teamA.concat(ui.proposal.teamB).indexOf(playerId) >= 0) ui.proposal = null;
+  }
+
+  function unpausePlayer(playerId) {
+    joinSession(playerId);
   }
 
   function leaveSession(playerId) {
     var s = activeSession();
     var att = attendee(s, playerId);
+    if (att && att.onBreak) { att.onBreak = false; att.breakSince = null; return; }
     if (!att || !isPresent(att)) return;
     if (busyPlayerIds(s)[playerId]) return flash('That player is on court. Save or cancel their game first.', 'error');
     att.intervals[att.intervals.length - 1].to = nowIso();
@@ -1224,6 +1257,8 @@
       clubPlayers(s.clubId).forEach(function (p) { joinSession(p.id); });
     },
     'leave-session': leaveSession,
+    'pause-player': pausePlayer,
+    'unpause-player': unpausePlayer,
     'choose-next': function () { ui.message = null; chooseNext(); },
     'assign-proposal': function () { var sel = $('#proposal-court'); if (sel) assignGame(sel.value); },
     'discard-proposal': function () { ui.proposal = null; },
