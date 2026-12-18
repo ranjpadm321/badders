@@ -435,7 +435,7 @@
     if (!name || !(count > 0)) return flash('Please enter a name and at least one court.', 'error');
     var club = { id: Store.uid('club'), name: name, courts: makeCourts(count, 0) };
     // Stay on the Club page after adding the first club (the default page
-    // changes to Current session once a club exists).
+    // changes to Sessions once a club exists).
     if (!location.hash) history.replaceState(null, '', '#club');
     data.clubs.push(club);
     data.currentClubId = club.id;
@@ -1182,7 +1182,7 @@
 
   function route() {
     var h = (location.hash || '').replace(/^#/, '');
-    if (!h) h = data.clubs.length ? 'current' : 'club';
+    if (!h) h = data.clubs.length ? 'sessions' : 'club';
     return h.split('/');
   }
 
@@ -1340,7 +1340,7 @@
 
   setInterval(tickTimers, 15000);
 
-  // Always open on the default page (Current session), even if the address
+  // Always open on the default page (Sessions), even if the address
   // saved in a bookmark or home-screen icon points at another page.
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 
