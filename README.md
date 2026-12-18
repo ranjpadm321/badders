@@ -7,7 +7,7 @@ There is no server and no sign-up. All data is saved in your browser on this com
 ## How to run it
 
 1. Download the code: on GitHub press **Code → Download ZIP** and unzip it (or `git clone` it).
-2. Double-click `index.html`. It opens in your browser and is ready to use.
+2. Double-click `index.html`. It opens in your browser and is ready to use. The app always opens on the **Current session** page (or the Club page the very first time, before you've added a club).
 
 That's it. Nothing to install. It works in any recent Chrome, Edge, Firefox or Safari, on a computer, tablet or phone. On a tablet held upright the courts and player list sit side by side; on a phone, buttons at the top of the session page jump between courts and players.
 
@@ -16,8 +16,8 @@ That's it. Nothing to install. It works in any recent Chrome, Edge, Firefox or S
 ## How to use it
 
 1. **Club**: enter the club name and how many courts you have, then **Save**. You can rename courts here too.
-   - **Add players in bulk**: on the Club page, choose an Excel (.xlsx) or CSV file. You'll see a preview of who will be added or updated (and any rows with problems) before you press **Import**. See [Importing players](#importing-and-exporting-players-excel-or-csv) below.
-   - **Restore a backup**: also on the Club page (and on Backup & settings).
+   - **Add players in bulk**: on **Backup & settings**, choose an Excel (.xlsx) or CSV file. You'll see a preview of who will be added or updated (and any rows with problems) before you press **Import**. See [Importing players](#importing-and-exporting-players-excel-or-csv) below.
+   - **Restore a backup**: also on **Backup & settings**.
 2. **Players**: add each player with a name, strength (default 50), gender, an optional preferred partner, a play type (default All) and a game preference (default Balanced).
 3. **Sessions**: add a session with a start and end date and time. Press **Start** when play begins. Only one session can be in progress at a time.
 4. **Current session**:
@@ -30,7 +30,7 @@ That's it. Nothing to install. It works in any recent Chrome, Edge, Firefox or S
 
 ## Importing and exporting players (Excel or CSV)
 
-Start from the template: [`templates/players-template.xlsx`](templates/players-template.xlsx) or [`templates/players-template.csv`](templates/players-template.csv) (the CSV is also on the Club page under **Download template**).
+Start from the template: [`templates/players-template.xlsx`](templates/players-template.xlsx) or [`templates/players-template.csv`](templates/players-template.csv) (the CSV is also on the Backup & settings page under **Download template**).
 
 Put the column headings in the first row, then one player per row:
 
@@ -43,7 +43,7 @@ Put the column headings in the first row, then one player per row:
 | Game Preference | No | Social, Balanced or Competitive. Blank means Balanced. |
 | Play Type | No | All, Singles, Mixed Singles, Level Doubles, Mixed Doubles or Cross Doubles. Blank means All. |
 
-**Exporting:** the Players page (and the Club page) has **Export players (Excel)** and **Export players (CSV)**. The file uses the same columns, so you can edit it, for example to change strengths, and import it again to update everyone at once.
+**Exporting:** the Players page (and Backup & settings) has **Export players (Excel)** and **Export players (CSV)**. The file uses the same columns, so you can edit it, for example to change strengths, and import it again to update everyone at once.
 
 Headings aren't case sensitive and the columns can be in any order. Only the first sheet of an Excel file is read. Old `.xls` files aren't supported: in Excel use **File → Save As** and pick `.xlsx` or CSV.
 
