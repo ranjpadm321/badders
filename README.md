@@ -7,7 +7,7 @@ There is no server and no sign-up. All data is saved in your browser on this com
 ## How to run it
 
 1. Download the code: on GitHub press **Code → Download ZIP** and unzip it (or `git clone` it).
-2. Double-click `index.html`. It opens in your browser and is ready to use. The app always opens on the **Current session** page (or the Club page the very first time, before you've added a club).
+2. Double-click `index.html`. It opens in your browser and is ready to use. The app always opens on the **Sessions** page (or the Club page the very first time, before you've added a club).
 
 That's it. Nothing to install. It works in any recent Chrome, Edge, Firefox or Safari, on a computer, tablet or phone. On a tablet held upright the courts and player list sit side by side; on a phone, buttons at the top of the session page jump between courts and players.
 
