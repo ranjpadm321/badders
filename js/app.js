@@ -282,13 +282,9 @@
       '<div class="row"><button type="submit" class="primary">Save</button></div>' +
       '</form>';
 
-    if (!club) html += addClubForm;
-    if (club) html += renderPlayerImport(club);
-    html += '<div class="card"><h2>Restore a backup</h2>' +
-      '<p>Load a Badders backup file (.json) made with <b>Download backup</b>. <b>This replaces everything currently saved in this browser.</b></p>' +
-      '<div class="row"><input type="file" id="club-import-file" accept=".json,application/json">' +
-      '<button data-action="import" data-id="club-import-file">Restore from file</button></div></div>';
-    if (club) html += addClubForm;
+    html += addClubForm;
+    html += '<p class="muted small">To add players in bulk from Excel or CSV, or to restore a backup, go to ' +
+      '<a href="#backup">Backup &amp; settings</a>.</p>';
     return html;
   }
 
@@ -298,7 +294,7 @@
 
   function renderPlayerImport(club) {
     var html = '<div class="card"><h2>Add players in bulk from Excel or CSV</h2>';
-    if (!club) return html + '<p class="muted">Save your club first, then you can import its players.</p></div>';
+    if (!club) return html + '<p class="muted">Add your club first on the <a href="#club">Club</a> page, then you can import its players.</p></div>';
 
     html += '<p>Use one row per player, with these column headings in the first row: ' +
       Import.COLUMNS.map(function (c) { return '<b>' + c + '</b>'; }).join(', ') + '.</p>' +
@@ -370,7 +366,7 @@
       downloadText(Import.rowsToXlsx(rows, club.name), base + '.xlsx',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     }
-    flash('Exported ' + (rows.length - 1) + ' players. You can edit the file and import it again on the Club page.', 'ok');
+    flash('Exported ' + (rows.length - 1) + ' players. You can edit the file and import it again on the Backup & settings page.', 'ok');
   }
 
   function readPlayersFile(file) {
@@ -438,6 +434,9 @@
     var count = parseInt(form.courts.value, 10);
     if (!name || !(count > 0)) return flash('Please enter a name and at least one court.', 'error');
     var club = { id: Store.uid('club'), name: name, courts: makeCourts(count, 0) };
+    // Stay on the Club page after adding the first club (the default page
+    // changes to Current session once a club exists).
+    if (!location.hash) history.replaceState(null, '', '#club');
     data.clubs.push(club);
     data.currentClubId = club.id;
     flash('Club "' + name + '" saved. Next, add your players.', 'ok');
@@ -523,7 +522,7 @@
     }
 
     html += '<div class="card"><div class="row spread"><h2>Registered players (' + players.length + ')</h2>' +
-      '<div class="row">' + exportButtons(club) + '<a class="button" href="#club">Import from file</a></div></div>' +
+      '<div class="row">' + exportButtons(club) + '<a class="button" href="#backup">Import from file</a></div></div>' +
       '<table><thead><tr><th>Name</th><th>Strength</th><th>Gender</th><th>Play type</th><th>Game preference</th><th>Preferred partner</th><th></th></tr></thead><tbody>' +
       players.map(function (x) {
         var partner = x.preferredPartnerId ? playerById(x.preferredPartnerId) : null;
@@ -1105,7 +1104,9 @@
 
   function renderBackup() {
     var st = data.settings;
+    var club = currentClub();
     return '<h1>Backup &amp; settings</h1>' +
+      renderPlayerImport(club) +
       '<div class="card"><h2>Back up</h2>' +
       '<p>All your data is saved in this browser only. Download a backup file to keep a copy, or to move your data to another computer or browser.</p>' +
       '<div class="row"><button class="primary" data-action="export">Download backup</button></div></div>' +
@@ -1181,7 +1182,7 @@
 
   function route() {
     var h = (location.hash || '').replace(/^#/, '');
-    if (!h) h = activeSession() ? 'current' : (data.clubs.length ? 'sessions' : 'club');
+    if (!h) h = data.clubs.length ? 'current' : 'club';
     return h.split('/');
   }
 
@@ -1338,6 +1339,10 @@
   }, 30000);
 
   setInterval(tickTimers, 15000);
+
+  // Always open on the default page (Current session), even if the address
+  // saved in a bookmark or home-screen icon points at another page.
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 
   render();
 })();
