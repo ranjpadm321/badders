@@ -129,3 +129,109 @@ ul.plain li { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .match { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 6px; }
 .match .team { background: #f4f8fb; border-radius: 8px; padding: 8px 12px; min-width: 150px; }
 .vs { color: var(--muted); font-weight: 700; }
+
+/* ------------------------------------------------------------------------
+   Tablets and phones
+   ------------------------------------------------------------------------ */
+
+.jump { display: none; }
+td.actions .row, td.actions { gap: 4px; }
+
+/* Touch screens and narrower windows: everything you tap is at least 44px. */
+@media (pointer: coarse), (max-width: 900px) {
+  button, .button, nav a { min-height: 44px; }
+  button.link:not(.button) {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 8px 10px;
+  }
+  input, select { min-height: 44px; font-size: 16px; } /* 16px stops iPhone zooming in on focus */
+  input[type=file] { min-height: 0; }
+  nav a { display: inline-flex; align-items: center; }
+  ul.plain li { padding: 4px 0; }
+  .court .row.spread { min-height: 44px; }
+  .score-row input { width: 76px; min-height: 52px; font-size: 22px; }
+}
+
+/* Portrait tablets: courts on the left, players and arrivals on the right. */
+@media (min-width: 600px) and (max-width: 900px) {
+  .layout { grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; }
+  .courts { grid-template-columns: 1fr; }
+  main { padding: 12px 12px 60px; }
+}
+
+/* Phones */
+@media (max-width: 599px) {
+  header { padding: 8px 12px 0; gap: 4px; }
+  .brand { width: 100%; }
+  nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: calc(100% + 24px);
+    margin: 0 -12px;
+    padding: 0 12px 8px;
+    scrollbar-width: none;
+  }
+  nav::-webkit-scrollbar { display: none; }
+  nav a { white-space: nowrap; flex: none; }
+  main { padding: 12px 12px 60px; }
+  h1 { font-size: 21px; }
+  .card { padding: 12px; }
+  .layout { grid-template-columns: 1fr; }
+  .courts { grid-template-columns: 1fr; }
+
+  /* Quick jump between courts and the player list on the session page. */
+  .jump {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--bg);
+    padding: 6px 0;
+    margin-bottom: 8px;
+  }
+  .jump button { flex: 1; }
+
+  /* Tables become a stack of small cards (except the compact "Playing now" list). */
+  table:not(.compact), table:not(.compact) thead, table:not(.compact) tbody,
+  table:not(.compact) tr, table:not(.compact) td, table:not(.compact) th { display: block; width: 100%; }
+  table:not(.compact) thead { display: none; }
+  table:not(.compact) tbody tr {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    background: #fff;
+  }
+  table:not(.compact) tbody td {
+    border: 0;
+    padding: 3px 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: right;
+  }
+  table:not(.compact) tbody td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 13px;
+    text-align: left;
+    flex: none;
+  }
+  table:not(.compact) tbody td:empty { display: none; }
+  td.actions { justify-content: flex-end; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+  td.actions::before { content: none !important; }
+  .session-bar .row { width: 100%; }
+  .session-bar .row > * { flex: 1; text-align: center; }
+  .match .team { min-width: 0; flex: 1; }
+}
+@media (max-width: 599px) {
+  table:not(.compact) tbody td:not([data-label]) { justify-content: flex-end; }
+  table:not(.compact) tbody td .cell:empty::after { content: '–'; color: var(--muted); }
+}
+
+/* "Playing now" list on narrow screens: compact rows, the remove button at the end. */
+table.compact td:last-child { text-align: right; width: 1%; white-space: nowrap; }
+table.compact button.link:not(.button) { padding: 8px 4px; }
+.button { align-items: center; }
+@media (pointer: coarse), (max-width: 900px) { .button { display: inline-flex; justify-content: center; } }
