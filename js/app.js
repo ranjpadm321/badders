@@ -803,6 +803,8 @@
     }
     if (paused) html += '<div class="notice">The session is paused. Resume it to pick new games.</div>';
 
+    html += '<div class="jump row"><button data-action="scroll-to" data-id="courts-area">Courts</button>' +
+      '<button data-action="scroll-to" data-id="players-area">Players &amp; arrivals</button></div>';
     html += '<div class="layout">' + renderCourtsArea(s, club, paused) + renderPlayersArea(s, club) + '</div>';
 
     var done = finishedGames(s).slice().reverse();
@@ -818,7 +820,7 @@
 
   function renderCourtsArea(s, club, paused) {
     var freeCourts = club.courts.filter(function (c) { return courtStatus(s, c).free; });
-    var html = '<section><div class="card"><div class="row spread"><h2>Next game</h2>' +
+    var html = '<section id="courts-area"><div class="card"><div class="row spread"><h2>Next game</h2>' +
       '<button class="primary" data-action="choose-next"' + (paused ? ' disabled' : '') + '>Choose next game</button></div>';
 
     if (ui.proposal) {
@@ -895,7 +897,7 @@
       return a.name.localeCompare(b.name);
     });
 
-    var html = '<aside><div class="card"><h2>Playing now (' + here.length + ')</h2>';
+    var html = '<aside id="players-area"><div class="card"><h2>Playing now (' + here.length + ')</h2>';
     if (!here.length) {
       html += '<p class="muted">Nobody yet. Add players from the list below as they arrive.</p>';
     } else {
@@ -1151,6 +1153,7 @@
         '<button class="link" data-action="dismiss" aria-label="Dismiss">×</button></div>';
     }
     $('#main').innerHTML = msg + html;
+    labelTableCells();
 
     document.querySelectorAll('nav a').forEach(function (a) {
       a.classList.toggle('active', a.getAttribute('href') === '#' + page);
@@ -1161,7 +1164,30 @@
     $('#live-dot').hidden = !active;
   }
 
+  /**
+   * Copy each column heading onto its cells (data-label), so that on a phone
+   * the CSS can show every table row as a small card: "Strength: 50".
+   */
+  function labelTableCells() {
+    document.querySelectorAll('#main table').forEach(function (table) {
+      var heads = Array.prototype.map.call(table.querySelectorAll('thead th'), function (th) { return th.textContent.trim(); });
+      table.querySelectorAll('tbody tr').forEach(function (tr) {
+        Array.prototype.forEach.call(tr.children, function (td, i) {
+          if (!heads[i]) return;
+          td.setAttribute('data-label', heads[i]);
+          // Keep the cell's contents together as one block next to its label.
+          td.innerHTML = '<span class="cell">' + td.innerHTML + '</span>';
+        });
+      });
+    });
+  }
+
   var ACTIONS = {
+    'scroll-to': function (id) {
+      var el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return 'async'; // nothing changed, so no redraw
+    },
     'dismiss': function () { ui.message = null; },
     'select-club': function (id) { data.currentClubId = id; flash('Club selected.', 'ok'); },
     'edit-player': function (id) { ui.editPlayerId = id; window.scrollTo(0, 0); },

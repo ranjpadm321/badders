@@ -9,7 +9,7 @@ There is no server and no sign-up. All data is saved in your browser on this com
 1. Download the code: on GitHub press **Code → Download ZIP** and unzip it (or `git clone` it).
 2. Double-click `index.html`. It opens in your browser and is ready to use.
 
-That's it. Nothing to install. It works in any recent Chrome, Edge, Firefox or Safari.
+That's it. Nothing to install. It works in any recent Chrome, Edge, Firefox or Safari, on a computer, tablet or phone. On a tablet held upright the courts and player list sit side by side; on a phone, buttons at the top of the session page jump between courts and players.
 
 > Your data belongs to the browser you use. If you open the app in a different browser, or clear your browsing data, you will start empty. Download a backup regularly.
 
