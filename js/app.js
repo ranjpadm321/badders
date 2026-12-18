@@ -852,12 +852,32 @@
     }).join('') + (ids.length > 1 ? '<div class="muted small">Total ' + fmtStrength(total) + '</div>' : '') + '</div>';
   }
 
+  /** Minutes a game has been on court, not counting time the session was paused. */
+  function gameMinutes(s, g) {
+    return Math.floor(activeMinutes(s, Date.parse(g.startedAt), nowMs()));
+  }
+
+  function gameTimer(s, g) {
+    return '<span class="game-timer" data-game-id="' + g.id + '" title="Time on court (pauses not counted)">⏱ ' +
+      gameMinutes(s, g) + ' min</span>';
+  }
+
+  /** Update the court timers in place, so scores being typed are not disturbed. */
+  function tickTimers() {
+    var s = activeSession();
+    if (!s) return;
+    document.querySelectorAll('.game-timer').forEach(function (el) {
+      var g = s.games.find(function (x) { return x.id === el.dataset.gameId; });
+      if (g) el.textContent = '⏱ ' + gameMinutes(s, g) + ' min';
+    });
+  }
+
   function renderCourt(s, court, paused) {
     var st = courtStatus(s, court);
     var cls = 'court' + (st.closed ? ' closed' : '') + (st.game ? ' busy' : '');
     var head = '<div class="row spread"><h3>' + esc(court.name) + '</h3>' +
       (st.closed ? btn('open-court', court.id, 'Open court') :
-        (st.game ? '<span class="badge">in play</span>' : btn('close-court', court.id, 'Close court'))) + '</div>';
+        (st.game ? gameTimer(s, st.game) : btn('close-court', court.id, 'Close court'))) + '</div>';
 
     if (st.closed) return '<div class="' + cls + '">' + head + '<p class="muted">Closed</p></div>';
     if (!st.game) {
@@ -866,9 +886,8 @@
     }
     var g = st.game;
     var d = ui.scoreDrafts[g.id] || {};
-    var mins = Math.round(activeMinutes(s, Date.parse(g.startedAt), nowMs()));
     return '<div class="' + cls + '">' + head +
-      '<p class="muted small">' + esc(g.type) + (g.relaxed ? ' (play type relaxed)' : '') + ' · started ' + fmtTime(g.startedAt) + ' (' + mins + ' min)</p>' +
+      '<p class="muted small">' + esc(g.type) + (g.relaxed ? ' (play type relaxed)' : '') + ' · started ' + fmtTime(g.startedAt) + '</p>' +
       '<form class="score" data-form="save-score" data-id="' + g.id + '">' +
       '<div class="score-row">' + teamBlock(g.teamA) +
       '<input name="scoreA" type="number" min="0" max="99" inputmode="numeric" aria-label="Score" value="' + esc(d.scoreA) + '" data-draft="' + g.id + '"></div>' +
@@ -1282,6 +1301,8 @@
     var focused = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
     if (!focused && route()[0] === 'current') render();
   }, 30000);
+
+  setInterval(tickTimers, 15000);
 
   render();
 })();
